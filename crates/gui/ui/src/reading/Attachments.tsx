@@ -23,28 +23,29 @@ export function Attachments(props: { message: number; onStatus: (s: string) => v
   const [viewing, setViewing] = createSignal<{ index: number; first: Preview } | null>(null);
   // The attachments the viewer steps through: real files, not Outlook items or links.
   const files = () => (list() ?? []).filter((a) => a.kind === "file");
-  const [busy, setBusy] = createSignal<string | null>(null);
+  const [opening, setOpening] = createSignal<string | null>(null);
+  const [saving, setSaving] = createSignal<string | null>(null);
   const [saveStatus, setSaveStatus] = createSignal("");
 
   const open = async (a: AttachmentInfo) => {
-    setBusy(a.id);
+    setOpening(a.id);
     try {
       const p = await previewAttachment(props.message, a.id);
       if (p.kind === "none") {
         props.onStatus(`No preview for ${a.name}; use Save to open it in its own app.`);
       } else {
-        setSaveStatus("");
+        if (saving() === null) setSaveStatus("");
         setViewing({ index: files().findIndex((f) => f.id === a.id), first: p });
       }
     } catch (e) {
       props.onStatus(`Couldn't open ${a.name}: ${errorText(e)}`);
     } finally {
-      setBusy(null);
+      setOpening(null);
     }
   };
 
   const save = async (a: AttachmentInfo) => {
-    setBusy(a.id);
+    setSaving(a.id);
     setSaveStatus(`Saving ${a.name}…`);
     let result: string;
     try {
@@ -52,7 +53,7 @@ export function Attachments(props: { message: number; onStatus: (s: string) => v
     } catch (e) {
       result = `Couldn't save ${a.name}: ${errorText(e)}`;
     }
-    setBusy(null);
+    setSaving(null);
     setSaveStatus(result);
     props.onStatus(result);
   };
@@ -66,7 +67,7 @@ export function Attachments(props: { message: number; onStatus: (s: string) => v
         <ul class="reading-attachments" aria-label="Attachments">
           <For each={list()}>
             {(a) => (
-              <li class="attachment" aria-busy={busy() === a.id}>
+              <li class="attachment" aria-busy={opening() === a.id || saving() === a.id}>
                 <button
                   class="attachment-name"
                   title={`View ${a.name}`}
@@ -79,7 +80,7 @@ export function Attachments(props: { message: number; onStatus: (s: string) => v
                   </span>
                 </button>
                 <Show when={a.kind === "file"}>
-                  <button class="attachment-save" aria-label={`Save ${a.name}`} title={`Save ${a.name} to Downloads`} onClick={() => save(a)}>
+                  <button class="attachment-save" aria-label={`Save ${a.name}`} title={`Save ${a.name} to Downloads`} disabled={saving() !== null} onClick={() => save(a)}>
                     Save
                   </button>
                 </Show>
@@ -97,7 +98,7 @@ export function Attachments(props: { message: number; onStatus: (s: string) => v
             first={v().first}
             onIndex={(index) => setViewing({ ...v(), index })}
             onSave={save}
-            saving={busy() !== null}
+            saving={saving() !== null}
             saveStatus={saveStatus()}
             onClose={() => setViewing(null)}
           />

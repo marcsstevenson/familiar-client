@@ -76,6 +76,10 @@ async function mount(page, main) {
     await main.evaluate(() => { window.holdSave = true; });
     await viewerSave.click();
     assert.ok(await viewerSave.isDisabled(), "Save should be disabled during the write");
+    await viewer.getByRole("button", { name: "Close viewer" }).click();
+    await file.click();
+    assert.ok(await viewerSave.isDisabled(), "Reopening the viewer should preserve the pending save");
+    await viewer.getByRole("status").filter({ hasText: "Saving Notes.txt" }).waitFor();
     await main.evaluate(() => window.failSave("Disk full"));
     await viewer.getByRole("status").filter({ hasText: "Disk full" }).waitFor();
     await viewerSave.click();
