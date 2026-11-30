@@ -1,5 +1,6 @@
 /* The compose window. Colours and sizes come from styles/tokens.css. */
 .app.compose {
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: var(--titlebar-h) 1fr var(--statusbar-h);
 }
 .compose-main {
@@ -42,6 +43,7 @@
 }
 .compose-actions {
   display: flex;
+  overflow-x: auto;
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3) var(--space-4);
@@ -243,12 +245,14 @@ body.chip-drag-active * {
 .editor-wrap {
   position: relative;
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
 .toolbar {
   display: flex;
+  overflow-x: auto;
   align-items: center;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-4);
