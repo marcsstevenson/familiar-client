@@ -31,6 +31,7 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
     has_attachments: m.has_attachments,
     importance: m.importance === "high" ? 2 : m.importance === "low" ? 0 : 1,
     in_junk: folder === "junkemail" || folder === "junk",
+    is_draft: m.is_draft,
     spam_warning: null,
     snoozed_until: null,
     follow_up_due: null,

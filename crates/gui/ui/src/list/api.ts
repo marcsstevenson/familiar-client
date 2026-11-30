@@ -29,6 +29,7 @@ export type Row = {
   importance: number;
   /** In its account's Junk Email folder. */
   in_junk: boolean;
+  is_draft: boolean;
   /** "Likely scam · 92%" when a saved spam check is 50%+ outside Junk Email. */
   spam_warning: string | null;
   /** When a snoozed message comes back (Unix seconds). */

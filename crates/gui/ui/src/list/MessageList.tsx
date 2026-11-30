@@ -8,7 +8,8 @@ import { OnlineHits, SearchBar } from "./SearchBar";
 import { type Row, type Sort, listIndexOf, listOpen, listRows, onStoreChanged } from "./api";
 import { shortDate, snoozeLabel } from "./format";
 import { MessageMenu } from "./MessageMenu";
-import { openReader } from "../reading/api";
+import { errorText, openReader } from "../reading/api";
+import { openCompose } from "../compose/spec";
 import { readSession, writeSession } from "../session";
 
 export const ROW_H = 64;
@@ -553,7 +554,12 @@ export function MessageList() {
                 onClick={(i, e) => {
                   const row = rowAt(i);
                   if (row && e.detail === 2 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                    openReader(row);
+                    if (row.is_draft) {
+                      void openCompose({ kind: "draft", draft: row.id })
+                        .catch(e => notify(`Couldn't open the draft: ${errorText(e)}`, true));
+                    } else {
+                      openReader(row);
+                    }
                   }
                   // A plain click inside the multiple selection (not a drag) opens that row.
                   if (e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && multiPicked() && isPicked(i)) select(i);

@@ -3,7 +3,7 @@
 //! message IDs of the open view, and the front end asks for the rows on
 //! screen by position. Sorting happens here, never in the web view.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -87,6 +87,8 @@ pub struct Row {
     importance: i64,
     /// In its account's Junk Email folder (the menu offers Not junk).
     in_junk: bool,
+    /// In its account's Drafts folder (double-click opens the editor).
+    is_draft: bool,
     /// The spam check's headline and score ("Likely scam · 92%") when a
     /// saved grade is 50% or more and the message isn't in Junk Email.
     spam_warning: Option<String>,
@@ -107,28 +109,27 @@ struct Inner {
     reader: Option<Reader>,
     searcher: Option<familiar_search::Searcher>,
     ids: Vec<MessageId>,
-    accounts: HashMap<i64, String>,
-    /// Every account's Junk Email folder.
-    junk: HashSet<FolderId>,
+    mailbox: MailboxInfo,
     generation: u64,
 }
 
-/// Account keys by ID, and every account's Junk Email folder.
-fn accounts_and_junk(
-    r: &Reader,
-) -> familiar_store::Result<(HashMap<i64, String>, HashSet<FolderId>)> {
-    let mut accounts = HashMap::new();
-    let mut junk = HashSet::new();
+#[derive(Default)]
+struct MailboxInfo {
+    accounts: HashMap<i64, String>,
+    well_known: HashMap<FolderId, String>,
+}
+
+fn mailbox_info(r: &Reader) -> familiar_store::Result<MailboxInfo> {
+    let mut info = MailboxInfo::default();
     for a in r.accounts()? {
-        junk.extend(
-            r.folders(a.id)?
-                .into_iter()
-                .filter(|f| f.well_known.as_deref() == Some("junkemail"))
-                .map(|f| f.id),
-        );
-        accounts.insert(a.id.0, a.key);
+        for f in r.folders(a.id)? {
+            if let Some(kind) = f.well_known {
+                info.well_known.insert(f.id, kind);
+            }
+        }
+        info.accounts.insert(a.id.0, a.key);
     }
-    Ok((accounts, junk))
+    Ok(info)
 }
 
 fn store_error(e: impl std::fmt::Display) -> CommandError {
@@ -184,9 +185,7 @@ impl Inner {
             .map_err(store_error)?;
         let capped = ids.len() > MAX_SEARCH;
         ids.truncate(MAX_SEARCH);
-        let (accounts, junk) = reader.snapshot(accounts_and_junk).map_err(store_error)?;
-        self.accounts = accounts;
-        self.junk = junk;
+        self.mailbox = reader.snapshot(mailbox_info).map_err(store_error)?;
         self.ids = ids;
         Ok(Opened {
             total: self.ids.len(),
@@ -206,9 +205,7 @@ impl Inner {
             .map_or(0, |d| d.as_secs() as i64);
         let checked = familiar_core::commands::followup::check_all_at(&paths, now)?;
         let reader = self.reader()?;
-        let (accounts, junk) = reader.snapshot(accounts_and_junk).map_err(store_error)?;
-        self.accounts = accounts;
-        self.junk = junk;
+        self.mailbox = reader.snapshot(mailbox_info).map_err(store_error)?;
         self.ids = checked
             .iter()
             .filter_map(|c| c.message.as_ref())
@@ -244,32 +241,25 @@ impl Lists {
         if spec.followups {
             return g.followups(spec.unread_only);
         }
-        let (ids, accounts, junk) = g
+        let (ids, mailbox) = g
             .reader()?
             .snapshot(|r| {
-                let mut inboxes = Vec::new();
-                if spec.folders.is_empty() {
-                    for a in r.accounts()? {
-                        inboxes.extend(
-                            r.folders(a.id)?
-                                .into_iter()
-                                .filter(|f| f.well_known.as_deref() == Some("inbox"))
-                                .map(|f| f.id),
-                        );
-                    }
-                }
-                let (accounts, junk) = accounts_and_junk(r)?;
-                let folders: Vec<FolderId> = if spec.folders.is_empty() {
-                    inboxes
+                let mailbox = mailbox_info(r)?;
+                let selected: Vec<FolderId> = if spec.folders.is_empty() {
+                    mailbox
+                        .well_known
+                        .iter()
+                        .filter(|(_, kind)| kind.as_str() == "inbox")
+                        .map(|(id, _)| *id)
+                        .collect()
                 } else {
                     spec.folders.iter().map(|f| FolderId(*f)).collect()
                 };
-                Ok((sorted_ids(r, &folders, spec)?, accounts, junk))
+                Ok((sorted_ids(r, &selected, spec)?, mailbox))
             })
             .map_err(store_error)?;
         g.ids = ids;
-        g.accounts = accounts;
-        g.junk = junk;
+        g.mailbox = mailbox;
         Ok(Opened {
             total: g.ids.len(),
             notices: Vec::new(),
@@ -312,8 +302,14 @@ impl Lists {
             .iter()
             .filter_map(|id| by_id.remove(id))
             .map(|m| {
-                let account = g.accounts.get(&m.account.0).cloned().unwrap_or_default();
-                let in_junk = g.junk.contains(&m.folder);
+                let account = g
+                    .mailbox
+                    .accounts
+                    .get(&m.account.0)
+                    .cloned()
+                    .unwrap_or_default();
+                let well_known = g.mailbox.well_known.get(&m.folder).map(String::as_str);
+                let in_junk = well_known == Some("junkemail");
                 let spam_warning = if in_junk {
                     None
                 } else {
@@ -345,6 +341,7 @@ impl Lists {
                     has_attachments: m.has_attachments,
                     importance: m.importance,
                     in_junk,
+                    is_draft: well_known == Some("drafts"),
                     spam_warning,
                     snoozed_until: snoozes.get(&m.id).copied(),
                     follow_up_due,
