@@ -677,6 +677,8 @@ pub struct MailFetchOutput {
     /// The message's header.
     #[serde(flatten)]
     pub header: MessageHeader,
+    /// Whether this message is in its account's well-known Drafts folder.
+    pub is_draft: bool,
     /// The body; absent with `--local` when it isn't on this device.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
@@ -741,6 +743,12 @@ pub fn fetch_at(
     };
     Ok(MailFetchOutput {
         header: names.header(&m),
+        is_draft: r
+            .folder(m.folder)
+            .map_err(store_err)?
+            .and_then(|f| f.well_known)
+            .as_deref()
+            == Some("drafts"),
         body,
         body_type,
         downloaded,

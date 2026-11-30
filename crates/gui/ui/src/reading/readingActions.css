@@ -23,6 +23,12 @@
   color: var(--accent);
   background: var(--bg-hover);
 }
+.reading-actions[role] > .edit-draft {
+  width: auto;
+  padding: 0 8px;
+  color: var(--accent);
+  white-space: nowrap;
+}
 .reading-actions[role] > button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;

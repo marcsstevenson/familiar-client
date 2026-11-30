@@ -50,6 +50,12 @@ export function ReplyBar(props: { message: MailFetchOutput; standalone?: boolean
 
   return (
     <div class="reading-actions" role="toolbar" aria-label="Message actions">
+      <Show when={props.message.is_draft}>
+        <button type="button" class="edit-draft"
+          onClick={() => void openCompose({ kind: "draft", draft: props.message.id })}>
+          Edit draft
+        </button>
+      </Show>
       <button
         type="button"
         title="Reply (R)"

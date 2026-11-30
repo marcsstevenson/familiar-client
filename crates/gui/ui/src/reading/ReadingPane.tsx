@@ -96,6 +96,14 @@ export function ReadingPane(props: { standalone?: boolean }) {
     }),
   );
 
+  // Returning from the compose window should show the saved subject and body.
+  const refreshDraft = () => {
+    const m = view()?.message;
+    if (m?.is_draft && m.id === selectedMessage()) void load(m.id, false);
+  };
+  window.addEventListener("focus", refreshDraft);
+  onCleanup(() => window.removeEventListener("focus", refreshDraft));
+
   const showImages = () => {
     const id = selectedMessage();
     if (id !== null) void load(id, true);
