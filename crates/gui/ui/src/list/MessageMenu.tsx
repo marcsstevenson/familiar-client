@@ -3,6 +3,8 @@
 // report` for the reports), so it goes through the op queue and works offline.
 import { For, Show, createSignal, onMount } from "solid-js";
 import { isCommandError, run } from "../api";
+import { keyFor } from "../actions/registry";
+import { mouseTip } from "../onboarding/getStarted";
 import { countLabel, deleteMessages, deletesForGood, notify, removeFromList, setMovePicker, setSpamDialog, spamSettings } from "../state";
 import { type Row, refreshViews } from "./api";
 import { snoozeChoices, snoozeLabel } from "./format";
@@ -163,17 +165,18 @@ export function MessageMenu(props: {
         >
           Move to folder…
         </button>
-        <button role="menuitem" onClick={() => leave("Archived", () => run("mail.archive", { messages: ids }))}>
-          Archive
+        <button role="menuitem" onClick={() => { mouseTip("archive"); void leave("Archived", () => run("mail.archive", { messages: ids })); }}>
+          Archive<MenuKey id="archive" />
         </button>
         <button
           role="menuitem"
           onClick={() => {
             props.onClose();
+            mouseTip("delete");
             deleteMessages(ids);
           }}
         >
-          {deletesForGood() ? "Delete for good…" : "Delete"}
+          {deletesForGood() ? "Delete for good…" : "Delete"}<MenuKey id="delete" />
         </button>
         <Show when={!multi && row.snoozed_until}>
           {(t) => (
@@ -264,4 +267,9 @@ export function MessageMenu(props: {
       </div>
     </div>
   );
+}
+
+/** The key that does the same as a menu item, shown at its right. */
+function MenuKey(props: { id: string }) {
+  return <Show when={keyFor(props.id)}>{(k) => <kbd class="menu-key">{k()}</kbd>}</Show>;
 }

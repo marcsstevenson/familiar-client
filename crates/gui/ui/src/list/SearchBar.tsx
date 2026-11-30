@@ -7,6 +7,8 @@ import { notify, onlineHits, searchQuery, setOnlineHits, setSearchQuery } from "
 
 /** Focuses the search box (the `search` action). */
 export const searchFocus = { focus: (): void => {} };
+/** Asks the server too for the current search, as the "Server too" button does. */
+export const serverSearch = { run: (): void => {} };
 
 export function SearchBar() {
   let input!: HTMLInputElement;
@@ -22,6 +24,7 @@ export function SearchBar() {
     setOnlineHits(null);
   }));
 
+  serverSearch.run = () => void searchServer();
   async function searchServer() {
     const q = searchQuery();
     if (!q) return;

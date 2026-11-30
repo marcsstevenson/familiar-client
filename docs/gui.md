@@ -199,3 +199,12 @@ Until an account is signed in, the main window shows the first-run screens from 
 
 The state is checked again when the window gets focus. The settings cog creates config.toml from the starting template (`familiar_config::template`) when there is none. Plan: `designs/First-Run Onboarding Plan.md`.
 
+Once an account is in:
+
+- **First sync.** While any account's first download runs (`first_sync_done` false in `sync.status`), the status bar says "hotmail: downloading mail, 1,830 messages so far" and refreshes every 3 s instead of 10 s; an empty list says "Downloading your mail. The newest messages appear first."; a search says its results may be incomplete; the agenda says "Calendar is syncing.". The sync status dialog says closing the app is safe.
+- **Empty states.** The list names what is empty ("Nothing in Archive.", "Inbox is empty.", "No messages match …" with **Search the server too**). The reading pane with nothing open says how to move with the keyboard. An account whose sign-in lapsed gets **Sign in to <account>** in the status bar.
+- **Folder pane foot.** **Get started** (with "3 of 8") and **+ Add another account** (Microsoft or Gmail, then `restart_app`).
+- **Get started** (`ui/src/onboarding/GetStarted.tsx`, `src/get_started.rs`): keys, signature, send-from addresses, Processed folder, spam check (only when Claude Code or Codex is found), AI agents, hooks, backing up. Ticks come from config.toml through `get_started_facts`; edits go through `set_account_setting`, which only takes `signature.new`, `signature.reply`, `aliases`, `processed_folder` and `spam_check` and refuses an edit that would make the config invalid. Dismissed, hand ticks and tip counts are UI state in `onboarding.json` in the data folder. Also in the palette.
+- **Signature editor** (`SignatureEditor.tsx`): the compose editor in a dialog, new messages and replies, pasted HTML cleaned as compose cleans it, pictures up to 200 KB embedded.
+- **Keyboard.** `?` opens the shortcut sheet (current bindings, with a filter). The first three times archive, delete, reply or moving through the list is done with the mouse, the status bar shows a tip with the key; **Don't show tips** (or the switch in Get started) turns them off. The message menu shows each item's key.
+

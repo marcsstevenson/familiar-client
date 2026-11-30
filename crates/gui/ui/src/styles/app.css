@@ -283,6 +283,8 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
 }
 .folders {
   background: var(--bg-sidebar);
+  display: flex;
+  flex-direction: column;
 }
 .pane-empty {
   position: absolute;
@@ -290,6 +292,31 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
   display: grid;
   place-items: center;
   color: var(--text-muted);
+}
+/* An empty pane's picture, line of why and line of what to do, stacked. */
+.pane-empty-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 380px;
+  padding: var(--space-5);
+  text-align: center;
+}
+.pane-empty-stack p {
+  margin: 0;
+  line-height: 1.6;
+}
+.pane-empty-stack button {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+.pane-empty-stack button:hover {
+  background: var(--bg-hover);
 }
 /* Mask the child so the parent's Neon shadow can extend beyond the silhouette. */
 .reading-empty-kea {
@@ -401,7 +428,8 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
 
 /* Folder tree */
 .folder-tree {
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--space-3) var(--space-2);
 }
@@ -1145,4 +1173,45 @@ select,
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* "Add another account" at the foot of the folder pane. */
+.folder-foot {
+  flex: none;
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.add-account {
+  font-size: var(--text-sm);
+  color: var(--text-muted);
+}
+.add-account-link,
+.add-account-cancel {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.add-account-link:hover,
+.add-account-cancel:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.add-account-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.add-account-choices button:not(.add-account-cancel) {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+.add-account-wait {
+  margin: 0;
 }

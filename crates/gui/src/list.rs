@@ -141,7 +141,7 @@ fn open_reader() -> Result<Reader, CommandError> {
     Reader::open(&paths.store).map_err(|e| match e {
         familiar_store::Error::NoStore(_) => CommandError::new(
             ErrorKind::NotFound,
-            "no mail on this device yet: sign in with `fam auth login` and let famd sync",
+            "Downloading your mail. The newest messages appear first.",
         ),
         e => store_error(e),
     })

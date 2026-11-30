@@ -3,8 +3,9 @@ import { choose, preferences } from "../preferences";
 // component asks for the rows on screen a page at a time and draws only those.
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { isCommandError, run } from "../api";
-import { countLabel, deleteMessages, deletesForGood, followUpView, leavingRows, listNav, multiPicked, notify, picked, pickedMessages, processMessage, processedFolders, setDragged, setPicked, searchQuery, selectedFolder, selectedMessage, selectedRow, setSelectedMessage, setSelectedRow } from "../state";
-import { OnlineHits, SearchBar } from "./SearchBar";
+import { firstSyncRunning, onlineHits, selectedFolderName, countLabel, deleteMessages, deletesForGood, followUpView, leavingRows, listNav, multiPicked, notify, picked, pickedMessages, processMessage, processedFolders, setDragged, setPicked, searchQuery, selectedFolder, selectedMessage, selectedRow, setSelectedMessage, setSelectedRow } from "../state";
+import { OnlineHits, SearchBar, serverSearch } from "./SearchBar";
+import { mouseTip } from "../onboarding/getStarted";
 import { type Row, type Sort, listIndexOf, listOpen, listRows, onStoreChanged } from "./api";
 import { shortDate, snoozeLabel } from "./format";
 import { MessageMenu } from "./MessageMenu";
@@ -457,7 +458,10 @@ export function MessageList() {
     const add = e.ctrlKey || e.metaKey;
     if (e.shiftKey) void pickTo(i, add);
     else if (add) toggle(i);
-    else if (!(multiPicked() && isPicked(i))) select(i);
+    else if (!(multiPicked() && isPicked(i))) {
+      select(i);
+      mouseTip("next");
+    }
   }
 
   function onKeyDown(e: KeyboardEvent) {
@@ -519,6 +523,9 @@ export function MessageList() {
       </div>
       </div>
       <For each={notices()}>{(n) => <p class="list-notice">{n}</p>}</For>
+      <Show when={searchQuery() && firstSyncRunning()}>
+        <p class="list-notice">Still downloading your mail, so results may be incomplete. Try <b>Server too</b>.</p>
+      </Show>
       <OnlineHits />
       <div
         class="list-scroller"
@@ -538,7 +545,7 @@ export function MessageList() {
       >
         <Show when={error()}>{(e) => <p class="pane-note">{e()}</p>}</Show>
         <Show when={!error() && total() === 0}>
-          <div class="pane-empty">No messages</div>
+          <div class="pane-empty"><EmptyList unreadOnly={unreadOnly()} /></div>
         </Show>
         <div class="list-spacer" style={{ height: `${total() * ROW_H}px` }}>
           <For each={visible()}>
@@ -717,6 +724,28 @@ function ListRow(props: {
             </span>
           </>
         )}
+      </Show>
+    </div>
+  );
+}
+
+/** What an empty list says: why it is empty, and what to do when there is something. */
+function EmptyList(props: { unreadOnly: boolean }) {
+  const text = () => {
+    const q = searchQuery();
+    if (q) return onlineHits() ? `No messages match “${q}” on this computer or the server.` : `No messages match “${q}” on this computer.`;
+    if (firstSyncRunning()) return "Downloading your mail. The newest messages appear first.";
+    if (followUpView()) return "Nothing to follow up.";
+    if (props.unreadOnly) return "No unread messages here.";
+    const name = selectedFolderName();
+    if (selectedFolder() === null || !name) return "Your inboxes are empty.";
+    return name.toLowerCase() === "inbox" ? "Inbox is empty." : `Nothing in ${name}.`;
+  };
+  return (
+    <div class="pane-empty-stack">
+      <p>{text()}</p>
+      <Show when={searchQuery() && !onlineHits()}>
+        <button type="button" onClick={() => serverSearch.run()}>Search the server too</button>
       </Show>
     </div>
   );

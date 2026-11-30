@@ -41,6 +41,13 @@ export function keyOf(a: Action): string | undefined {
   return overrides()[a.id] ?? a.key;
 }
 
+/** The key bound now to the action with this ID, for hints such as "press e". */
+export function keyFor(id: string): string | undefined {
+  version();
+  const a = actions.get(id);
+  return a && keyOf(a);
+}
+
 /** Every key bound to an action: its own, then Outlook's. */
 export function keysOf(a: Action): string[] {
   const k = keyOf(a);

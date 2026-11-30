@@ -4,12 +4,22 @@
 import { createSignal } from "solid-js";
 import { type Commands, isCommandError, run } from "./api";
 import { refreshViews } from "./list/api";
+import type { AccountSyncStatus } from "../../../../bindings/commands";
+
+/** Each account's sync state from famd's last `sync.status`, kept fresh by the
+ * status bar. Null until the first answer. */
+export const [syncAccounts, setSyncAccounts] = createSignal<readonly AccountSyncStatus[] | null>(null);
+/** True while any account is still on its first download of mail. */
+export const firstSyncRunning = () => syncAccounts()?.some((a) => !a.first_sync_done) ?? false;
 
 /** What `fam mail check-spam` gives. */
 export type SpamResult = Commands["mail.check-spam"]["output"];
 
 /** The folder shown in the list: a local folder ID, or null for the unified Inbox. */
 export const [selectedFolder, setSelectedFolder] = createSignal<number | null>(null);
+
+/** The selected folder's name, set by the folder pane, for the list's empty state. */
+export const [selectedFolderName, setSelectedFolderName] = createSignal<string | null>(null);
 
 /** The message open in the reading pane, by local message ID. */
 export const [selectedMessage, setSelectedMessage] = createSignal<number | null>(null);

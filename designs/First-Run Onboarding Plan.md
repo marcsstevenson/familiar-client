@@ -239,7 +239,7 @@ This plan recommends shipping the client for now, since the audience is a small 
 | OB.7 | **Signature and alias editors.** Dialog over `ConfigDocument`; carries the signature part of WP 4.6 | OB.6 | Direct to main (writes only config through the existing validated path) | A pasted Outlook signature round-trips to config and appears in compose |
 | OB.8 | **Fresh-profile drill on Marc's PC** | OB.1–OB.7 | — | Marc's two accounts set up from nothing through the GUI in under five minutes of his time |
 
-OB.1 to OB.3 are the core. They are worth doing before the open-source release (Phase 5) and right before the WP 5.3 reinstall drill. OB.4 to OB.7 can run in parallel threads once OB.3 is in.
+OB.1 to OB.7 are built (OB.4 to OB.7 on 1 Dec 2026). OB.4 shows downloaded counts rather than an estimate from server folder totals, which would have needed a store schema change. OB.1 to OB.3 are the core. They are worth doing before the open-source release (Phase 5) and right before the WP 5.3 reinstall drill. OB.4 to OB.7 can run in parallel threads once OB.3 is in.
 
 ## Decisions
 

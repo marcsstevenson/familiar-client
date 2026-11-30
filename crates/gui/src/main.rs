@@ -10,6 +10,7 @@
 mod compose;
 mod config_watch;
 mod daemon;
+mod get_started;
 mod icon;
 mod list;
 mod onboarding;
@@ -388,6 +389,10 @@ fn main() {
             save_preferences,
             open_config,
             onboarding::onboarding_state,
+            get_started::get_started_facts,
+            get_started::set_account_setting,
+            get_started::onboarding_ui_state,
+            get_started::save_onboarding_ui_state,
             config_watch::restart_app,
             run,
             daemon_state,

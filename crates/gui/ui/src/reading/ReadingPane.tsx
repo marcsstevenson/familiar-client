@@ -10,6 +10,7 @@ import { For, Show, createEffect, createResource, createSignal, on, onCleanup } 
 import { onStoreChanged } from "../list/api";
 import { dateWords } from "../calendar/proposals";
 import { run } from "../api";
+import { keyFor } from "../actions/registry";
 import { openCompose } from "../compose/spec";
 import { type SpamResult, multiPicked, selectedMessage, setReadingFrom, setSpamDialog, spamDialog, spamSettings } from "../state";
 import { gradeLevel, gradeWords } from "../spam/SpamDialog";
@@ -190,7 +191,13 @@ export function ReadingPane(props: { standalone?: boolean }) {
         fallback={
           <div class="pane-empty">
             <Show when={!error() && selectedMessage() === null} fallback={error() ?? ""}>
-              <Show when={multiPicked()} fallback={<span class="reading-empty-kea" aria-hidden="true" />}>
+              <Show when={multiPicked()} fallback={<div class="pane-empty-stack">
+                <span class="reading-empty-kea" aria-hidden="true" />
+                <p class="pane-hint">
+                  Select a message. <kbd>{keyFor("next") ?? "j"}</kbd> and <kbd>{keyFor("previous") ?? "k"}</kbd> move
+                  through the list, <kbd>{keyFor("palette") ?? "Ctrl+K"}</kbd> does everything else.
+                </p>
+              </div>}>
                 <PickedSummary />
               </Show>
             </Show>

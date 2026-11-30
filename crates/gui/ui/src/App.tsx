@@ -5,7 +5,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { For, Show, batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { registerBuiltinActions } from "./actions/builtin";
-import { onGlobalKey, setKeyOverrides } from "./actions/registry";
+import { onGlobalKey, registerAction, setKeyOverrides } from "./actions/registry";
+import { GetStarted, GetStartedLink } from "./onboarding/GetStarted";
+import { ShortcutSheet } from "./onboarding/ShortcutSheet";
+import { getStartedOpen, loadOnboardingUi, refreshFacts, setGetStartedOpen, setShortcutsOpen, shortcutsOpen, stopTips, tip, updateOnboardingUi } from "./onboarding/getStarted";
 import { type DaemonState, type UiInfo, watchDaemon } from "./api";
 import { DayPanel, type CalendarLocation } from "./calendar/DayPanel";
 import { localDate } from "./calendar/timeline";
@@ -17,6 +20,7 @@ import { aiSettings, confirmDialog, eventDialog, movePicker, notice, processedFo
 import { SpamDialog } from "./spam/SpamDialog";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { FolderTree } from "./folders/FolderTree";
+import { AddAccount } from "./folders/AddAccount";
 import { MessageList } from "./list/MessageList";
 import { MovePicker } from "./list/MovePicker";
 import { Splitters, paneColumns } from "./Splitters";
@@ -100,6 +104,11 @@ export function App(props: { info: UiInfo }) {
   aiSettings.accounts = props.info.ai_accounts;
   spamSettings.accounts = props.info.spam_accounts;
   registerBuiltinActions((initial) => setPalette({ initial }), toggleDayPanel);
+  registerAction({ id: "shortcuts", title: "Show keyboard shortcuts", key: "?", run: () => { setShortcutsOpen(true); } });
+  registerAction({ id: "get_started", title: "Get started: signatures, addresses and other set-up", run: () => { setGetStartedOpen(true); } });
+  void loadOnboardingUi();
+  void refreshFacts();
+  createEffect(() => { if (palette()) updateOnboardingUi({ palette_used: true }); });
   onMount(async () => {
     window.addEventListener("keydown", onGlobalKey);
     const stopDaemon = await watchDaemon(setDaemon);
@@ -124,7 +133,10 @@ export function App(props: { info: UiInfo }) {
       setSelectedFolder(c.folder);
       setSelectedMessage(c.kind === "open" ? c.message : null);
     });
-    const stopConfig = await listen("config_changed", () => setConfigChanged(true));
+    const stopConfig = await listen("config_changed", () => {
+      setConfigChanged(true);
+      void refreshFacts();
+    });
     onCleanup(() => {
       window.removeEventListener("keydown", onGlobalKey);
       stopDaemon();
@@ -160,6 +172,10 @@ export function App(props: { info: UiInfo }) {
         <Splitters />
         <nav class="pane folders" aria-label="Folders">
           <FolderTree views={props.info.views} />
+          <div class="folder-foot">
+            <GetStartedLink onOpen={() => setGetStartedOpen(true)} />
+            <AddAccount />
+          </div>
         </nav>
         <section class="pane list" aria-label="Messages">
           <MessageList />
@@ -194,6 +210,11 @@ export function App(props: { info: UiInfo }) {
             </button>
           </span>
         </Show>
+        <Show when={tip()}>{(t) => (
+          <span class="statusbar-tip">Tip: {t()}.{" "}
+            <button class="statusbar-button" onClick={stopTips}>Don't show tips</button>
+          </span>
+        )}</Show>
         <Show when={notice()}>{(n) => <span class="statusbar-notice" classList={{ warn: n().error }}>{n().text}</span>}</Show>
         <span class="statusbar-spacer" />
         <span>Familiar {props.info.version}</span>
@@ -209,6 +230,12 @@ export function App(props: { info: UiInfo }) {
       </Show>
       <Show when={palette()}>
         {(p) => <Palette initial={p().initial} onClose={() => setPalette(null)} />}
+      </Show>
+      <Show when={getStartedOpen()}>
+        <GetStarted onClose={() => setGetStartedOpen(false)} openPalette={() => { setGetStartedOpen(false); setPalette({}); }} />
+      </Show>
+      <Show when={shortcutsOpen()}>
+        <ShortcutSheet onClose={() => setShortcutsOpen(false)} />
       </Show>
     </div>
   );

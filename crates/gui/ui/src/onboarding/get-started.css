@@ -1,0 +1,237 @@
+/* Get started (OB.6), the ? sheet and the signature editor (OB.7). */
+.onboarding-dialog {
+  width: min(40rem, 92vw);
+  max-height: 84vh;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: var(--space-6);
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.onboarding-dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+.onboarding-dialog header,
+.onboarding-dialog footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.onboarding-dialog header {
+  justify-content: space-between;
+}
+.onboarding-dialog footer {
+  margin-top: var(--space-5);
+  flex-wrap: wrap;
+}
+.onboarding-dialog h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+.onboarding-dialog p {
+  line-height: 1.5;
+}
+.onboarding-dialog button {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-4);
+  cursor: pointer;
+}
+.onboarding-dialog button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.onboarding-dialog button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.onboarding-dialog button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+.onboarding-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.get-started-item {
+  border-top: 1px solid var(--border);
+}
+.get-started-item summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.get-started-item.done summary {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.get-started-tick {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  font-size: var(--text-xs);
+  color: var(--text-on-accent);
+}
+.get-started-item.done .get-started-tick {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.get-started-body {
+  padding: 0 0 var(--space-4) calc(18px + var(--space-3));
+}
+.get-started-body p:first-child {
+  margin-top: 0;
+}
+.get-started-actions,
+.get-started-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.get-started-code code,
+.onboarding-dialog code {
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+.get-started-accounts {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.get-started-accounts li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+.get-started-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: end;
+  margin-bottom: var(--space-4);
+}
+.get-started-field label {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.get-started-field textarea,
+.get-started-field select {
+  min-width: 0;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+.get-started-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+.onboarding-dialog .get-started-skip {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--text-muted);
+  text-decoration: underline;
+}
+
+/* The folder pane's entry. */
+.get-started-link {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: var(--space-2) 0;
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.get-started-link:hover {
+  text-decoration: underline;
+}
+.get-started-count {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.shortcut-filter {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.shortcut-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.shortcut-table td {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.shortcut-table td:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.signature-dialog {
+  width: min(46rem, 94vw);
+}
+.signature-tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.onboarding-dialog .signature-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--accent);
+}
+.signature-same {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.signature-body {
+  height: 260px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+/* One-time keyboard tips in the status bar. */
+.statusbar-tip kbd {
+  margin: 0 var(--space-1);
+}
+.menu-key {
+  float: right;
+  margin-left: var(--space-6);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}

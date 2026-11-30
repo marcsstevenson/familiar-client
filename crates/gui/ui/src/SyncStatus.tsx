@@ -4,6 +4,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
 import type { AccountSyncStatus, SyncPhase, SyncStatusOutput } from "../../../../bindings/commands";
 import { type DaemonState, isCommandError, run } from "./api";
+import { firstSyncRunning, notify, setSyncAccounts } from "./state";
 import "./styles/sync-status.css";
 
 const phases: Record<SyncPhase, string> = {
@@ -46,7 +47,9 @@ export function SyncStatus(props: { daemon: DaemonState }) {
     if (reading) return;
     reading = true;
     try {
-      setData("snapshot", reconcile(await run("sync.status", {}), { key: "account" }));
+      const snapshot = await run("sync.status", {});
+      setData("snapshot", reconcile(snapshot, { key: "account" }));
+      setSyncAccounts(snapshot.daemon.running ? snapshot.accounts : null);
       setReadError("");
     } catch (e) {
       setReadError(errorText(e));
@@ -54,10 +57,14 @@ export function SyncStatus(props: { daemon: DaemonState }) {
       reading = false;
     }
   }
+  // Every 10 s, or every 3 s while a first sync is downloading so its count moves.
   onMount(() => {
-    void refresh();
-    const timer = window.setInterval(() => void refresh(), 10000);
-    onCleanup(() => clearInterval(timer));
+    let timer: number | undefined;
+    const tick = () => void refresh().finally(() => {
+      timer = window.setTimeout(tick, firstSyncRunning() ? 3000 : 10000);
+    });
+    tick();
+    onCleanup(() => clearTimeout(timer));
   });
 
   const unavailable = () => !!readError() || !status()?.daemon.running;
@@ -67,15 +74,20 @@ export function SyncStatus(props: { daemon: DaemonState }) {
     if (readError()) return "Sync status unavailable";
     if (!s || !s.daemon.running) {
       if (props.daemon.state === "starting") return "Starting sync.";
-      return s || props.daemon.state === "unavailable" ? "Sync service unavailable" : "Checking sync.";
+      return s || props.daemon.state === "unavailable" ? "Background sync isn't running" : "Checking sync.";
     }
     const [first, ...others] = affected();
     if (first) {
       const retryAt = first.next_poll_at && (first.phase === "auth_required" || first.phase === "backoff")
-        ? ` � retry at ${new Date(first.next_poll_at).toLocaleTimeString()}` : "";
+        ? `, retry at ${new Date(first.next_poll_at).toLocaleTimeString()}` : "";
       return `${first.account}: ${problem(first)}${others.length ? ` (+${others.length} more)` : retryAt}`;
     }
-    if (!s.accounts.length) return "Waiting for accounts";
+    if (!s.accounts.length) return "No accounts yet";
+    const downloading = s.accounts.filter(a => !a.first_sync_done);
+    if (downloading.length) {
+      const [a, ...more] = downloading;
+      return `${a!.account}: downloading mail, ${a!.messages.toLocaleString()} messages so far${more.length ? ` (+${more.length} more)` : ""}`;
+    }
     return s.accounts.every(a => a.phase === "idle" && a.first_sync_done) ? "No sync errors" : "Syncing.";
   }
   async function retry(account?: string) {
@@ -93,6 +105,24 @@ export function SyncStatus(props: { daemon: DaemonState }) {
     }
   }
 
+  // An account whose sign-in has lapsed gets a Sign in button beside the summary.
+  const signedOut = () => status()?.accounts.find(a => a.phase === "auth_required");
+  const [signingIn, setSigningIn] = createSignal(false);
+  async function signIn(account: string) {
+    setSigningIn(true);
+    setFeedback("");
+    try {
+      await run("auth.login", { account, device_code: false });
+      await invoke("retry_sync", { account });
+      notify(`${account} is signed in again.`);
+    } catch (e) {
+      notify(`Couldn't sign in to ${account}: ${errorText(e)}`, true);
+    } finally {
+      setSigningIn(false);
+      await refresh();
+    }
+  }
+
   let trigger!: HTMLButtonElement;
   function close() {
     setOpen(false);
@@ -102,6 +132,9 @@ export function SyncStatus(props: { daemon: DaemonState }) {
     <button ref={trigger} class="statusbar-button sync-trigger" classList={{ warn: !!readError() || !!status() && unavailable() || affected().length > 0 }}
       aria-haspopup="dialog" aria-expanded={open()} title="Show sync details"
       onClick={() => { setFeedback(""); setOpen(true); void refresh(); }}>{summary()}</button>
+    <Show when={signedOut()}>{a => <button class="statusbar-button" disabled={signingIn()}
+      title={`${a().account} needs you to sign in again`} onClick={() => void signIn(a().account)}>
+      {signingIn() ? "Finish signing in in your browser…" : `Sign in to ${a().account}`}</button>}</Show>
     <Show when={open()}><Portal>
       <dialog class="sync-details" role="dialog" aria-modal="true" aria-labelledby="sync-details-title"
         ref={el => queueMicrotask(() => { if (el.isConnected) el.showModal(); })}
@@ -110,10 +143,14 @@ export function SyncStatus(props: { daemon: DaemonState }) {
           <button autofocus onClick={close}>Close</button></header>
         <Show when={readError()}>{message => <p class="warn">Status unavailable: {message()}</p>}</Show>
         <Show when={status() && !status()!.daemon.running || props.daemon.state === "unavailable"}>
-          <p class="warn">{props.daemon.state === "unavailable" ? props.daemon.message : "The sync service is unavailable."}</p>
+          <p class="warn">Familiar's background sync isn't running. Familiar tries to start it again every 30 seconds.</p>
+          <Show when={props.daemon.state === "unavailable" && props.daemon.message}>{m => <p class="sync-error">{m()}</p>}</Show>
+        </Show>
+        <Show when={status()?.daemon.running && firstSyncRunning()}>
+          <p>Downloading your mail, newest first. You can close Familiar: sync picks up where it left off.</p>
         </Show>
         <Show when={readError() && status()}><p>Showing the last available account details.</p></Show>
-        <For each={status()?.accounts} fallback={<p>{status() ? "No accounts have synced on this device." : summary()}</p>}>
+        <For each={status()?.accounts} fallback={<p>{status() ? "No accounts yet." : summary()}</p>}>
           {a => <section><h3>{a.email || a.account}</h3>
             <p classList={{ warn: !!problem(a) }}>{problem(a) ?? phases[a.phase]}</p>
             <Show when={a.detail}>{msg => <p class="sync-error">{readable(msg())}</p>}</Show>

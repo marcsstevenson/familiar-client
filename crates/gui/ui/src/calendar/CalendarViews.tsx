@@ -3,6 +3,7 @@ import type { CalEvent } from "../../../../../bindings/commands";
 import { dateWords } from "./proposals";
 import { localDate, nextDate, onDay, timedBlocks } from "./timeline";
 import { readSession, writeSession } from "../session";
+import { firstSyncRunning } from "../state";
 
 function calendarScroller(el: HTMLElement, defaultTop = 0) {
   const view = el.className;
@@ -87,7 +88,7 @@ export function AgendaView(props: ViewProps) {
   onMount(() => calendarScroller(scroll));
   const groups = createMemo(() => props.dates.map(date => ({ date, events: props.events.filter(e => onDay(e, date)) }))
     .filter(g => g.events.length));
-  return <div class="calendar-agenda" ref={scroll}><For each={groups()} fallback={<p>No events in this range.</p>}>{g =>
+  return <div class="calendar-agenda" ref={scroll}><For each={groups()} fallback={<p>{firstSyncRunning() ? "Calendar is syncing." : "Nothing on."}</p>}>{g =>
     <section><h3>{dateWords(g.date)}</h3><div><For each={g.events}>{e => props.card(e, timeLabel(e, g.date))}</For></div></section>
   }</For></div>;
 }

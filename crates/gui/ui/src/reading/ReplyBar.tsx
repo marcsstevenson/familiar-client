@@ -1,6 +1,7 @@
 // The icon toolbar in the reading pane's header: Reply, Reply all, Forward,
 // and "..." for the message menu (the same menu as a right click on the row
 // in the list, with "Add to calendar…" first).
+import { mouseTip } from "../onboarding/getStarted";
 import { Show, createSignal } from "solid-js";
 import { openCompose } from "../compose/spec";
 import { type Row, listIndexOf, listRows } from "../list/api";
@@ -61,7 +62,7 @@ export function ReplyBar(props: { message: MailFetchOutput; standalone?: boolean
         type="button"
         title="Reply (R)"
         aria-label="Reply"
-        onClick={() => void openCompose({ kind: "reply", message: props.message.id })}
+        onClick={() => { mouseTip("reply"); void openCompose({ kind: "reply", message: props.message.id }); }}
       >
         {replyIcon("reply")}
       </button>
