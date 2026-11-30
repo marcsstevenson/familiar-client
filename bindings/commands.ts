@@ -1360,6 +1360,8 @@ export type MailFetchOutput = {
   importance: Importance;
   /** RFC 5322 Message-ID, when known. */
   internet_message_id?: string | null;
+  /** Whether this message is in its account's well-known Drafts folder. */
+  is_draft: boolean;
   /** Follow-up flag. */
   is_flagged: boolean;
   /** Read state. */

@@ -198,7 +198,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     setDraftId(id);
     setAccount(d.account);
     const own = identity(d.account)?.email;
-    setFrom(own && d.from.toLowerCase() !== own.toLowerCase() ? d.from : null);
+    setFrom(own && d.from && d.from.toLowerCase() !== own.toLowerCase() ? d.from : null);
     setSubject(d.subject);
     setTo(d.to);
     setCc(d.cc);

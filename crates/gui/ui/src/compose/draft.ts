@@ -2,6 +2,7 @@
 // commands as `fam draft`, so what this window writes the CLI can read and
 // change, and the other way round.
 import { type Commands, run } from "../api";
+import { textToHtml } from "./html";
 
 type WriteOutput = Commands["draft.create"]["output"];
 type Address = Commands["mail.fetch"]["output"]["to"][number];
@@ -94,7 +95,7 @@ export async function loadDraft(id: number, body: (html: string) => string, sour
     to: f.to.map(mailbox),
     cc: f.cc.map(mailbox),
     bcc: null,
-    html: body(f.body ?? ""),
+    html: f.body_type === "text" ? textToHtml(f.body ?? "") : body(f.body ?? ""),
     attachments: [],
     images: new Map(),
   };

@@ -254,6 +254,12 @@ fn folders_lists_threads_and_bodies() {
 
     // fam mail fetch: a local body as text (default) or as stored HTML.
     let f = json(data, &["mail", "fetch", &first]);
+    assert_eq!(f["is_draft"], false);
+    let draft = id_of(data, "imm-small-07");
+    assert_eq!(
+        json(data, &["mail", "fetch", &draft, "--local"])["is_draft"],
+        true
+    );
     assert_eq!(f["subject"], "Practice moved to Thursday");
     assert_eq!(f["body_type"], "text");
     assert_eq!(f["downloaded"], false);
