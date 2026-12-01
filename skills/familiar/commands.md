@@ -249,6 +249,24 @@ Accepts, tentatively accepts or declines a meeting on this device at once and qu
 - `--wait`: Wait until the server has it (needs famd).
 - `--wait-secs <wait-secs>`: Seconds --wait waits at most (default 60).
 
+## cal.search
+
+Search synced calendar events. Access: `read`.
+
+```
+fam cal search
+```
+
+Finds events on this device in chronological order. Both dates are inclusive. Without dates the full synced calendar is searched.
+
+- `--attachments`: Only events with file attachments.
+- `--calendars <calendars>` (repeatable): Local calendar IDs to search. Omit to search every account's calendars.
+- `--from <from>`: Earliest day to include (YYYY-MM-DD).
+- `--linked-email`: Only events or recurring series created from an email.
+- `--query <query>`: Text in the subject, location, notes preview, organiser or an attendee.
+- `--to <to>`: Latest day to include (YYYY-MM-DD).
+- `--tz <tz>`: Time zone for date boundaries and results. Defaults to the computer's zone.
+
 ## cal.show
 
 Show an event, its guests, reminder and notes preview. Access: `read`.

@@ -116,6 +116,9 @@ pub struct EventData {
     pub attendees: Vec<Attendee>,
     /// Outlook categories.
     pub categories: Vec<String>,
+    /// The provider reports attachments on this event.
+    #[serde(default)]
+    pub has_attachments: bool,
     /// Start of the body as plain text.
     pub preview: String,
     /// Link to open it in Outlook on the web.
@@ -192,7 +195,7 @@ fn calendar(r: &Row<'_>) -> rusqlite::Result<Calendar> {
 const EVENT_COLS: &str = "id, account_id, calendar_id, remote_id, ical_uid, series_master_id,
     kind, subject, location, start_at, end_at, is_all_day, start_tz, end_tz, show_as,
     is_cancelled, is_organizer, organizer_name, organizer_addr, response, attendees_json,
-    categories_json, preview, web_link, reminder_minutes, change_key";
+    categories_json, preview, web_link, reminder_minutes, change_key, has_attachments";
 
 fn json<T: serde::de::DeserializeOwned>(r: &Row<'_>, i: usize) -> rusqlite::Result<T> {
     let s: String = r.get(i)?;
@@ -232,6 +235,7 @@ fn event(r: &Row<'_>) -> rusqlite::Result<Event> {
             web_link: r.get(23)?,
             reminder_minutes: r.get(24)?,
             change_key: r.get(25)?,
+            has_attachments: r.get(26)?,
         },
     })
 }
@@ -262,11 +266,18 @@ fn calendar_by_id(c: &Connection, id: CalendarId) -> Result<Option<Calendar>> {
     Ok(s.query_row([id], calendar).optional()?)
 }
 
-fn events_in(c: &Connection, calendars: &[CalendarId], range: EventRange) -> Result<Vec<Event>> {
+fn events_in(
+    c: &Connection,
+    calendars: &[CalendarId],
+    range: EventRange,
+    linked_only: bool,
+) -> Result<Vec<Event>> {
     let mut s = c.prepare_cached(&format!(
         "SELECT {EVENT_COLS} FROM events WHERE calendar_id = ?1 AND (
            (is_all_day = 0 AND start_at < ?3 AND (end_at > ?2 OR (end_at = start_at AND start_at >= ?2)))
            OR (is_all_day = 1 AND start_at < ?5 AND end_at > ?4))
+         AND (NOT ?6 OR EXISTS (SELECT 1 FROM event_mail m WHERE m.calendar_id = events.calendar_id
+              AND m.remote_id = coalesce(events.series_master_id, events.remote_id)))
          AND NOT EXISTS (SELECT 1 FROM ops WHERE kind = 'delete_event'
               AND state IN ('pending', 'in_flight')
               AND (target = 'e:' || events.id
@@ -281,7 +292,8 @@ fn events_in(c: &Connection, calendars: &[CalendarId], range: EventRange) -> Res
                 range.start,
                 range.end,
                 range.floating_start,
-                range.floating_end
+                range.floating_end,
+                linked_only
             ],
             event,
         )?;
@@ -415,9 +427,9 @@ impl WriteTx<'_> {
                 kind, subject, location, start_at, end_at, is_all_day, start_tz, end_tz, show_as,
                 is_cancelled, is_organizer, organizer_name, organizer_addr, response,
                 attendees_json, categories_json, preview, web_link, reminder_minutes,
-                change_key, round)
+                change_key, round, has_attachments)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16,
-                     ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
+                     ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26, ?27)
              ON CONFLICT (calendar_id, remote_id) DO UPDATE SET
                ical_uid = excluded.ical_uid, series_master_id = excluded.series_master_id,
                kind = excluded.kind, subject = excluded.subject, location = excluded.location,
@@ -429,7 +441,7 @@ impl WriteTx<'_> {
                response = excluded.response, attendees_json = excluded.attendees_json,
                categories_json = excluded.categories_json, preview = excluded.preview,
                web_link = excluded.web_link, reminder_minutes = excluded.reminder_minutes,
-               change_key = excluded.change_key, round = excluded.round
+               change_key = excluded.change_key, round = excluded.round, has_attachments = excluded.has_attachments
              RETURNING id",
             params![
                 e.account,
@@ -457,7 +469,8 @@ impl WriteTx<'_> {
                 e.web_link,
                 e.reminder_minutes,
                 e.change_key,
-                round
+                round,
+                e.has_attachments
             ],
             |r| r.get(0),
         )?)
@@ -534,7 +547,7 @@ impl WriteTx<'_> {
                 is_cancelled = ?15, is_organizer = ?16, organizer_name = ?17,
                 organizer_addr = ?18, response = ?19, attendees_json = ?20,
                 categories_json = ?21, preview = ?22, web_link = ?23, reminder_minutes = ?24,
-                change_key = ?25
+                change_key = ?25, has_attachments = ?26
              WHERE id = ?1",
             params![
                 id,
@@ -561,7 +574,8 @@ impl WriteTx<'_> {
                 e.preview,
                 e.web_link,
                 e.reminder_minutes,
-                e.change_key
+                e.change_key,
+                e.has_attachments
             ],
         )?;
         if n == 0 {
@@ -577,7 +591,7 @@ impl WriteTx<'_> {
 
     /// Events of the given calendars in a range, by start time.
     pub fn events_in(&self, calendars: &[CalendarId], range: EventRange) -> Result<Vec<Event>> {
-        events_in(self.c(), calendars, range)
+        events_in(self.c(), calendars, range, false)
     }
 }
 
@@ -634,7 +648,16 @@ impl Reader {
 
     /// Events of the given calendars in a range, by start time.
     pub fn events_in(&self, calendars: &[CalendarId], range: EventRange) -> Result<Vec<Event>> {
-        events_in(&self.conn, calendars, range)
+        events_in(&self.conn, calendars, range, false)
+    }
+
+    /// Events in the range created from an email, including occurrences of linked series.
+    pub fn mail_linked_events_in(
+        &self,
+        calendars: &[CalendarId],
+        range: EventRange,
+    ) -> Result<Vec<Event>> {
+        events_in(&self.conn, calendars, range, true)
     }
 
     /// An event by local ID.
