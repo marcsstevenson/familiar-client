@@ -17,6 +17,7 @@ type ViewProps = {
   dates: string[]; events: CalEvent[]; date: string; today: string;
   card: (event: CalEvent, prefix?: string) => JSX.Element;
   openDay: (date: string) => void;
+  pageOnWheel: (event: WheelEvent & { currentTarget: HTMLDivElement }) => void;
 };
 
 const time = (at: number) => new Date(at).toTimeString().slice(0, 5);
@@ -35,22 +36,22 @@ export function TimeView(props: ViewProps & {
   onMount(() => {
     calendarScroller(scroll, (props.dates.includes(localDate(new Date())) ? Math.max(0, new Date().getHours() - 1) : 8) * 64);
   });
-  const week = () => props.dates.length > 1;
+  const multipleDays = () => props.dates.length > 1;
   // Use the longest day's labels across columns. This leaves a gap for skipped
   // times in spring and room for both occurrences of a repeated hour in autumn.
   const labels = createMemo(() => {
     const longest = props.dates.map(slots).sort((a, b) => b.length - a.length)[0] ?? [];
     return longest.map(time);
   });
-  return <div class="time-view" classList={{ "week-view": week() }}>
-    <div class="time-head">
+  return <div class="time-view" classList={{ "multi-day-view": multipleDays() }} style={{ "--day-count": props.dates.length }}>
+    <div class="time-head" onWheel={props.pageOnWheel}>
       <For each={props.dates}>{date => <div>
-        <Show when={week()}><button class="week-date" aria-current={date === props.today ? "date" : undefined}
+        <Show when={multipleDays()}><button class="week-date" aria-current={date === props.today ? "date" : undefined}
           onClick={() => props.openDay(date)}>{weekday(date)} {Number(date.slice(8))}</button></Show>
         <div class="day-all"><span>All day</span><div><For each={props.events.filter(e => e.all_day && onDay(e, date))}>{e => props.card(e)}</For></div></div>
       </div>}</For>
     </div>
-    <div class="day-scroll" ref={scroll}><div class="time-columns">
+    <div class="day-scroll" ref={scroll} onWheel={props.pageOnWheel}><div class="time-columns">
       <For each={props.dates}>{date => {
         const ticks = slots(date);
         const end = new Date(nextDate(date, 1) + "T00:00").getTime();
@@ -96,8 +97,8 @@ export function AgendaView(props: ViewProps) {
 
 /** Assign each spanning event one row for the week, then fill the remaining
  * cells with timed summaries. Overflow counts belong to the individual day. */
-function monthWeek(dates: string[], events: CalEvent[]) {
-  const occupied = Array.from({ length: 3 }, () => new Set<number>());
+function monthWeek(dates: string[], events: CalEvent[], rows: number) {
+  const occupied = Array.from({ length: rows }, () => new Set<number>());
   const more = dates.map(() => 0);
   const entries: { event: CalEvent; first: number; last: number; row: number }[] = [];
   function place(event: CalEvent, first: number, last: number) {
@@ -121,9 +122,11 @@ function monthWeek(dates: string[], events: CalEvent[]) {
 }
 
 export function MonthView(props: ViewProps & {
+  fortnight: boolean;
   writable: boolean; create: (first: string, last: string, time: string) => void;
 }) {
   const weeks = createMemo(() => props.dates.filter((_, i) => i % 7 === 0).map((_, i) => props.dates.slice(7 * i, 7 * i + 7)));
+  const eventRows = () => props.fortnight ? 5 : 3;
   const [drag, setDrag] = createSignal<{ anchor: string; over: string; time: string; pointer: number }>();
   let month!: HTMLDivElement;
   onMount(() => calendarScroller(month));
@@ -151,14 +154,15 @@ export function MonthView(props: ViewProps & {
     const d = drag();
     return !!d && ((d.anchor <= date && date <= d.over) || (d.over <= date && date <= d.anchor));
   }
-  return <div class="month-view" ref={month} tabindex="-1" onPointerMove={e => track(e, false)}
+  return <div class="month-view" classList={{ "fortnight-view": props.fortnight }} style={{ "--event-rows": eventRows() }}
+    ref={month} tabindex="-1" onWheel={props.pageOnWheel} onPointerMove={e => track(e, false)}
     onPointerUp={e => track(e, true)} onLostPointerCapture={() => setDrag(undefined)}
     onKeyDown={e => {
       if (e.key === "Escape" && drag()) { e.stopPropagation(); setDrag(undefined); }
     }}>
     <div class="month-weekdays"><For each={props.dates.slice(0, 7)}>{date => <span>{weekday(date)}</span>}</For></div>
     <For each={weeks()}>{week => {
-      const layout = createMemo(() => monthWeek(week, props.events));
+      const layout = createMemo(() => monthWeek(week, props.events, eventRows()));
       return <div class="month-week">
         <div class="month-cells" aria-hidden="true"><For each={week}>{date => <div data-month-date={date}
           classList={{ "in-range": inRange(date) }}
@@ -172,14 +176,14 @@ export function MonthView(props: ViewProps & {
             if (props.writable && e.button === 0) props.create(date, date, startTime(e.currentTarget, e.clientY));
           }} />}</For></div>
         <For each={week}>{date => <button class="month-day"
-          classList={{ outside: date.slice(0, 7) !== props.date.slice(0, 7), selected: date === props.date }}
+          classList={{ outside: !props.fortnight && date.slice(0, 7) !== props.date.slice(0, 7), selected: date === props.date }}
           aria-label={dateWords(date)} aria-current={date === props.today ? "date" : undefined}
           onClick={() => props.openDay(date)}>{Number(date.slice(8))}</button>}</For>
         <For each={layout().entries}>{x => <div class="month-entry" style={{
           "grid-column": (x.first + 1) + " / " + (x.last + 2), "grid-row": x.row + 2,
         }}>{props.card(x.event, x.event.all_day ? undefined : timeLabel(x.event, week[x.first]!))}</div>}</For>
         <For each={layout().more}>{(n, i) => <Show when={n}><button class="month-more"
-          style={{ "grid-column": i() + 1, "grid-row": 5 }} onClick={() => props.openDay(week[i()]!)}>
+          style={{ "grid-column": i() + 1, "grid-row": -2 }} onClick={() => props.openDay(week[i()]!)}>
           +{n} more</button></Show>}</For>
       </div>;
     }}</For>

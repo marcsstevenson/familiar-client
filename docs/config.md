@@ -33,7 +33,7 @@ Your own config has your signatures in it, so keep it in a private repo, not in 
 | top level | `version` (required, 1) |
 | `[app]` | `client_id` (defaults to Familiar's own, `c6057b6a-a692-47dd-b34e-12629372e32a`), `theme` (`system`, `light`, `dark`), `send_delay_seconds` (default 10) |
 | `[app.google]` | `client_file`, the path to Google Desktop app credentials for Gmail |
-| `[desktop]` | `accent` (e.g. `"#99D9EA"`, omitted for Familiar blue), `neon` (false), `panes` (folder and list widths in pixels, 240 and 400), `sort` (newest, oldest, from, subject), `unread_only` (false), `day_panel_open` (false), `calendar_view` (Day, Week, Month, Agenda), `collapsed` and `hidden_calendars` (see the example for key formats) |
+| `[desktop]` | `accent` (e.g. `"#99D9EA"`, omitted for Familiar blue), `neon` (false), `panes` (folder and list widths in pixels, 240 and 400), `sort` (newest, oldest, from, subject), `unread_only` (false), `day_panel_open` (false), `calendar_view` (Day, 3-day, Week, Fortnight, Month, Agenda), `collapsed` and `hidden_calendars` (see the example for key formats) |
 | `[desktop.sender_calendars]` | Sender address mapped to an account, calendar name and optional provider ID |
 | `[folders.<account>]` | Each provider folder ID maps to its `color`, `pinned`, `order` and `pin_order` |
 | `[reading]` | `image_senders`, the addresses whose remote images you always allow |

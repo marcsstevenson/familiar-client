@@ -106,7 +106,10 @@ pub struct PaneWidths {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum CalendarView {
     Day,
+    #[serde(rename = "3-day")]
+    ThreeDay,
     Week,
+    Fortnight,
     Month,
     Agenda,
 }

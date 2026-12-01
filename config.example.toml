@@ -28,7 +28,7 @@ panes = { folders = 240, list = 400 }
 sort = "newest"            # newest, oldest, from or subject
 unread_only = false
 day_panel_open = false
-calendar_view = "Week"     # Day, Week, Month or Agenda
+calendar_view = "Week"     # Day, 3-day, Week, Fortnight, Month or Agenda
 collapsed = []             # "a:<account>" or "f:<account>:<provider folder ID>"
 hidden_calendars = []      # "<account>:<provider calendar ID>"
 # [desktop.sender_calendars]

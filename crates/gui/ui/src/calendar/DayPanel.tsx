@@ -85,6 +85,21 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   function step(n: number) {
     navigate(view() === "Month" ? shiftMonth(date(), n) : nextDate(date(), n * period().days));
   }
+  let lastWheel = -Infinity;
+  function pageOnWheel(e: WheelEvent & { currentTarget: HTMLDivElement }) {
+    const mode = view();
+    if (mode !== "Fortnight" && mode !== "Month" && mode !== "3-day") return;
+    if (e.defaultPrevented || e.buttons || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey ||
+        !e.deltaY || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
+    const el = e.currentTarget;
+    const bottom = el.scrollHeight - el.clientHeight;
+    if (bottom > 1 && (mode !== "Fortnight" || (e.deltaY < 0 ? el.scrollTop > 1 : el.scrollTop < bottom - 1))) return;
+    e.preventDefault();
+    // A trackpad swipe sends a stream of wheel events, including its momentum.
+    const newGesture = e.timeStamp - lastWheel > 150;
+    lastWheel = e.timeStamp;
+    if (newGesture) step(Math.sign(e.deltaY));
+  }
   function openDay(d: string) {
     batch(() => { navigate(d); chooseView("Day"); });
   }
@@ -122,7 +137,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     : view() === "Day" ? dateWords(date()) : dateWords(period().from) + " – " + dateWords(nextDate(period().from, period().days - 1));
   const viewProps = {
     get dates() { return dates(); }, get events() { return visible(); },
-    get date() { return date(); }, get today() { return today(); }, card, openDay,
+    get date() { return date(); }, get today() { return today(); }, card, openDay, pageOnWheel,
   };
   return (
     <aside class="day-panel" classList={{ "full-calendar": props.full }} tabindex="-1" aria-label={props.full ? "Full calendar" : "Day calendar"} onKeyDown={e => {
@@ -180,7 +195,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         <For each={result()?.warnings}>{w => <p class="day-warning">{w}</p>}</For>
         <Show when={range.loading && !result()}><p role="status">Loading schedule…</p></Show>
         <Switch>
-          <Match when={view() === "Month"}><MonthView {...viewProps} writable={!!writable().length}
+          <Match when={view() === "Month" || view() === "Fortnight"}><MonthView {...viewProps} fortnight={view() === "Fortnight"} writable={!!writable().length}
             create={(date, endDate, time) => setSlot({ date, endDate, time, zone })} /></Match>
           <Match when={view() === "Agenda"}><Show when={result()}><AgendaView {...viewProps} /></Show></Match>
           <Match when={true}><TimeView {...viewProps} now={now()} writable={!!writable().length} create={newAt} /></Match>

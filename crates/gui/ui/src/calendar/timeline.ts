@@ -36,7 +36,7 @@ export function nextDate(date: string, days: number) {
   return localDate(d);
 }
 
-export const views = ["Day", "Week", "Month", "Agenda"] as const;
+export const views = ["Day", "3-day", "Week", "Fortnight", "Month", "Agenda"] as const;
 export type CalendarView = typeof views[number];
 
 export function monday(date: string) {
@@ -55,7 +55,8 @@ export function datesFrom(first: string, count: number) {
 }
 
 export function calendarRange(view: CalendarView, date: string) {
-  if (view === "Week") return { from: monday(date), days: 7 };
+  if (view === "3-day") return { from: date, days: 3 };
+  if (view === "Week" || view === "Fortnight") return { from: monday(date), days: view === "Week" ? 7 : 14 };
   if (view !== "Month") return { from: date, days: view === "Day" ? 1 : 30 };
   const first = date.slice(0, 8) + "01";
   const from = monday(first);
