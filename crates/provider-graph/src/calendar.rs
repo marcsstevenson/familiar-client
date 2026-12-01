@@ -172,6 +172,8 @@ pub struct GraphEvent {
     pub attendees: Vec<GraphAttendee>,
     /// Categories.
     pub categories: Vec<String>,
+    /// Whether the event has attachments.
+    pub has_attachments: bool,
     /// Body preview.
     pub body_preview: Option<String>,
     /// Outlook on the web link.
@@ -302,6 +304,7 @@ impl GraphEvent {
                 })
                 .collect(),
             categories: self.categories.clone(),
+            has_attachments: self.has_attachments,
             preview: self.body_preview.clone().unwrap_or_default(),
             web_link: self.web_link.clone(),
             reminder_minutes: self
@@ -886,7 +889,7 @@ mod tests {
         assert!(occ.is_sparse());
         let master: GraphEvent = serde_json::from_value(json!({
             "id": "m1", "type": "seriesMaster", "subject": "Bin day", "isAllDay": true,
-            "location": {"displayName": "Kerb"}, "showAs": "free",
+            "location": {"displayName": "Kerb"}, "showAs": "free", "hasAttachments": true,
             "originalStartTimeZone": "New Zealand Standard Time",
             "start": {"dateTime": "2026-01-06T00:00:00.0000000", "timeZone": "UTC"},
             "end": {"dateTime": "2026-01-07T00:00:00.0000000", "timeZone": "UTC"}
@@ -899,6 +902,7 @@ mod tests {
         assert_eq!(d.remote_id, "occ1");
         assert_eq!(d.kind, "occurrence");
         assert_eq!(d.subject, "Bin day");
+        assert!(d.has_attachments);
         assert_eq!(d.location, "Kerb");
         assert!(d.is_all_day);
         assert_eq!(rfc3339(d.start_at), "2026-11-10T00:00:00Z");

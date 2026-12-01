@@ -7,6 +7,7 @@ import type { MenuPoint } from "./EventMenu";
 import type { EventSlot } from "./NewEvent";
 import { AgendaView, MonthView, TimeView } from "./CalendarViews";
 import { MiniMonth } from "./MiniMonth";
+import { CalendarSearch } from "./CalendarSearch";
 import { dateWords, type Calendar } from "./proposals";
 import { calendarEnabled, calendarMuted, calendarView, chooseView, setCalendarEnabled, toggleCalendarDisplay } from "./preferences";
 import { calendarRange, datesFrom, localDate, nextDate, shiftMonth, views, type CalendarView } from "./timeline";
@@ -32,6 +33,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   const [date, setDate] = createSignal(location?.date ?? localDate(new Date()));
   const catalogue = props.catalogue;
   const [configuring, setConfiguring] = createSignal(false);
+  const [searching, setSearching] = createSignal(false);
+  let searchButton: HTMLButtonElement | undefined;
   const view = () => props.full ? calendarView() : "Day";
   const period = createMemo(() => calendarRange(view(), date()), undefined, {
     equals: (a, b) => a?.from === b.from && a.days === b.days,
@@ -48,6 +51,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   createEffect(() => {
     const target = props.target;
     if (!target) return;
+    setSearching(false);
     setMenu(undefined);
     trigger = undefined;
     setDate(target.date);
@@ -71,12 +75,13 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   onMount(() => {
     if (!document.activeElement?.closest('[role="tablist"]')) panel.focus();
     const timer = setInterval(() => setNow(Date.now()), 60_000);
-    const stop = onStoreChanged(() => { void refreshDay(); if (selected() !== undefined) setRevision(n => n + 1); });
+    const stop = onStoreChanged(() => { void refreshDay(); if (searching() || selected() !== undefined) setRevision(n => n + 1); });
     onCleanup(() => { clearInterval(timer); void stop.then(f => f()); });
   });
 
   function navigate(day: string) {
     if (!day) return;
+    setSearching(false);
     select(undefined);
     setDate(day);
   }
@@ -140,6 +145,10 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   return (
     <aside ref={panel} class="day-panel" classList={{ "full-calendar": props.full }} tabindex="-1" aria-label={props.full ? "Full calendar" : "Day calendar"} onKeyDown={e => {
       if (selected() !== undefined || e.defaultPrevented) return;
+      if (searching()) {
+        if (e.key === "Escape") { e.preventDefault(); setSearching(false); searchButton?.focus(); }
+        return;
+      }
       if (e.key === "Escape") { e.preventDefault(); props.onClose(); return; }
       if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
           (e.target instanceof Element && e.target.closest("input, select, textarea, [contenteditable=true]"))) return;
@@ -153,6 +162,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         <button aria-label="Close day panel" onClick={props.onClose}>×</button>
       </header></Show>
       <Show when={props.full}><div class="calendar-sidebar">
+        <button ref={searchButton} class="calendar-search-toggle" aria-expanded={searching()}
+          onClick={() => setSearching(!searching())}>{searching() ? "Close search" : "Search events"}</button>
         <MiniMonth date={date()} navigate={navigate} />
         <div class="calendar-key-heading"><h3>Calendars</h3>
           <button type="button" aria-label={configuring() ? "Done configuring calendars" : "Configure calendars"}
@@ -172,6 +183,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         }</For>
       </div></Show>
       <div class="calendar-content">
+        <Show when={catalogue.error}>{e => <p class="day-warning" role="alert">{errorText(e())}</p>}</Show>
+        <Show when={!searching()} fallback={<CalendarSearch calendars={calendars()} zone={zone} revision={revision()} card={card} errorText={errorText} />}>
         <div class="day-nav">
           <button onClick={() => navigate(localDate(new Date()))}>Today</button>
           <button aria-label={"Previous " + view().toLowerCase()} onClick={() => step(-1)}>‹</button>
@@ -185,7 +198,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         <Show when={!props.full}><div class="day-tools">
           <details><summary>Calendars</summary><For each={calendars()}>{checkbox}</For></details>
         </div></Show>
-        <Show when={catalogue.error || range.error}>{e => <p class="day-warning" role="alert">{errorText(e())}</p>}</Show>
+        <Show when={range.error}>{e => <p class="day-warning" role="alert">{errorText(e())}</p>}</Show>
         <Show when={!catalogue.loading && !catalogue.error && !calendars().length}><p>No calendars have synced yet.</p></Show>
         <For each={enabled().filter(c => c.error)}>{c =>
           <p class="day-warning">{c.account} · {c.name} — {c.error}</p>}</For>
@@ -197,6 +210,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
           <Match when={view() === "Agenda"}><Show when={result()}><AgendaView {...viewProps} /></Show></Match>
           <Match when={true}><TimeView {...viewProps} now={now()} writable={props.canCreateEvent} create={newAt} /></Match>
         </Switch>
+        </Show>
         <footer>{zone.replaceAll("_", " ")}</footer>
       </div>
       <Show when={selected()} keyed>{id => <EventDetails id={id} revision={revision()} expand={props.full ? undefined : props.expand}
@@ -205,7 +219,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
           batch(() => { select(undefined); setMenu(undefined); });
           (trigger?.isConnected ? trigger : panel).focus({ preventScroll: true });
           trigger = undefined;
-        }} onChanged={() => void refreshDay()} />}</Show>
+        }} onChanged={() => { void refreshDay(); if (searching()) setRevision(n => n + 1); }} />}</Show>
     </aside>
   );
 }

@@ -567,6 +567,7 @@ pub fn new_event_data(
         response: Some("organizer".into()),
         attendees: to_attendees(&f.attendees, &f.optional),
         categories: f.categories.clone(),
+        has_attachments: false,
         preview: preview_of(&f.body_html),
         web_link: None,
         reminder_minutes: if f.no_reminder {

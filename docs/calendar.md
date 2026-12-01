@@ -46,6 +46,18 @@ Times are stored as Unix seconds, UTC. All-day events are stored as midnight
 UTC of their dates and are matched by date, so they show on their own days in
 any zone.
 
+## Search
+
+In the full calendar, choose **Search events** to search locally synced subjects,
+locations, notes previews, organisers and attendees. Open **Filters** to choose
+calendars across accounts or set inclusive From and To dates. Date filters include
+events that span the selected day. Leave either date blank for an open-ended search.
+
+**Attachments** finds events with attached files. **Linked email** finds events
+created from an email in Familiar, including occurrences of a linked series.
+Both filters work with an empty search box and can be combined. The same search
+is available with `fam cal search`, for example `fam cal search --linked-email`.
+
 ## Time zones
 
 Familiar uses IANA zone names (`Pacific/Auckland`) everywhere. Graph and

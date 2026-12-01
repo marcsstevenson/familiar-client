@@ -124,6 +124,8 @@ struct Event {
     organizer: Person,
     #[serde(default)]
     attendees: Vec<Person>,
+    #[serde(default)]
+    attachments: Vec<serde::de::IgnoredAny>,
 }
 
 impl Event {
@@ -201,6 +203,7 @@ impl Event {
                     addr: a.email,
                 })
                 .collect(),
+            has_attachments: !self.attachments.is_empty(),
             preview: familiar_core::compose::preview_of(
                 self.description.as_deref().unwrap_or_default(),
             ),
@@ -417,12 +420,14 @@ mod tests {
     fn all_day_exception_keeps_exclusive_end_and_instance_identity() {
         let row = map(
             json!({"id":"instance", "recurringEventId":"master", "iCalUID":"uid",
+            "attachments":[{"fileUrl":"https://example.com/agenda"}],
             "originalStartTime":{"date":"2026-11-01"}, "start":{"date":"2026-11-02"},
             "end":{"date":"2026-11-04"}, "attendees":[{"self":true,"responseStatus":"tentative"}]}),
         )
         .unwrap()
         .unwrap();
         assert!(row.is_all_day);
+        assert!(row.has_attachments);
         assert_eq!(row.start_at % 86400, 0);
         assert_eq!(row.end_at - row.start_at, 2 * 86400);
         assert_eq!(row.kind, "exception");
