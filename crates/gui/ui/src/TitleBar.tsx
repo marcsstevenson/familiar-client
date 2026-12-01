@@ -16,7 +16,7 @@ function openConfig() {
 }
 
 /** `title` names a compose window; without it this is the main window's bar. */
-export function TitleBar(props: { platform: string; title?: string; navigation?: JSX.Element; children?: JSX.Element }) {
+export function TitleBar(props: { platform: string; title?: string; onNewEvent?: () => void; canCreateEvent?: boolean; navigation?: JSX.Element; children?: JSX.Element }) {
   let appearance!: HTMLDialogElement;
   const win = getCurrentWindow();
   const mac = () => props.platform === "macos";
@@ -30,6 +30,13 @@ export function TitleBar(props: { platform: string; title?: string; navigation?:
       <Show when={props.title === undefined}>
         <button class="titlebar-tool" title="New message (Ctrl+N)" aria-label="New message" onClick={() => void openCompose({ kind: "new" })}>
           ✎
+        </button>
+        <button class="titlebar-tool" title="New event" aria-label="New event" aria-haspopup="dialog"
+          disabled={!props.canCreateEvent} onClick={props.onNewEvent}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="3.5" y="5.5" width="17" height="15" rx="2" />
+            <path d="M7.5 3v5m9-5v5m-13 2h17M12 12v6m-3-3h6" />
+          </svg>
         </button>
         <button class="titlebar-tool" title="Open config.toml" aria-label="Open config.toml" onClick={openConfig}>
           ⚙

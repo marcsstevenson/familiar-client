@@ -35,7 +35,7 @@
 .day-panel > header { justify-content: space-between; padding-top: var(--space-4); }
 .day-panel h2 { margin: 0; font-size: var(--text-xl); font-weight: 600; }
 .day-panel button, .day-nav input { font: inherit; color: inherit; }
-.day-panel > header button, .day-nav button, .day-tools button {
+.day-panel > header button, .day-nav button {
   background: var(--bg-sidebar);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -48,7 +48,6 @@
 .day-tools summary { cursor: pointer; }
 .day-tools details label { display: flex; gap: var(--space-2); align-items: baseline; margin-top: var(--space-2); overflow-wrap: anywhere; }
 .day-tools i { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.day-tools .day-create { background: var(--bg-selected); color: var(--accent); font-weight: 600; }
 .day-panel button:disabled { opacity: .55; cursor: default; }
 .day-panel > p { margin: var(--space-2) var(--space-4); }
 .day-warning { color: var(--warn); font-size: var(--text-sm); }

@@ -4,9 +4,8 @@
 .day-panel.full-calendar {
   position: static; display: grid; width: 100%; min-width: 0; border-left: 0; box-shadow: none;
   grid-template-columns: clamp(160px, 17vw, 232px) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr); overflow: hidden;
+  grid-template-rows: minmax(0, 1fr); overflow: hidden;
 }
-.full-calendar > header { grid-column: 1 / -1; border-bottom: 1px solid var(--border); }
 .calendar-content, .time-view { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 .calendar-content { overflow: auto; }
 .calendar-content > p { margin: var(--space-2) var(--space-4); }

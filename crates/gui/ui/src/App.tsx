@@ -3,14 +3,17 @@
 import { choose, flushPreferences, preferences } from "./preferences";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { For, Show, batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, batch, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { registerBuiltinActions } from "./actions/builtin";
 import { onGlobalKey, registerAction, setKeyOverrides } from "./actions/registry";
 import { GetStarted, GetStartedLink } from "./onboarding/GetStartedPanel";
 import { ShortcutSheet } from "./onboarding/ShortcutSheet";
 import { getStartedOpen, loadOnboardingUi, refreshFacts, setGetStartedOpen, setShortcutsOpen, shortcutsOpen, stopTips, tip, updateOnboardingUi } from "./onboarding/getStarted";
-import { type DaemonState, type UiInfo, watchDaemon } from "./api";
+import { type DaemonState, type UiInfo, run, watchDaemon } from "./api";
 import { DayPanel, type CalendarLocation } from "./calendar/DayPanel";
+import { NewEvent, type EventSlot } from "./calendar/NewEvent";
+import { writableCalendars } from "./calendar/preferences";
+import { onStoreChanged } from "./list/api";
 import { localDate } from "./calendar/timeline";
 import { Contacts } from "./contacts/Contacts";
 import { ReadingPane } from "./reading/ReadingPane";
@@ -54,7 +57,15 @@ export function App(props: { info: UiInfo }) {
     calendar: readSession<CalendarLocation>("calendar"),
     dayPanel: readSession<CalendarLocation>(saved?.calendar === "panel" ? "calendar" : "dayPanel"),
   };
-  const [eventTarget, setEventTarget] = createSignal<{ calendar: number; event: number; date: string }>();
+  const [eventTarget, setEventTarget] = createSignal<CalendarLocation>();
+  const [catalogue, { refetch: refreshCalendars }] = createResource(() => run("cal.calendars", {}));
+  const writable = createMemo(() => writableCalendars(catalogue.error ? [] : catalogue()?.calendars ?? []));
+  const [slot, setSlot] = createSignal<EventSlot>();
+  function newEvent() {
+    const mode = calendarMode();
+    setSlot({ date: (mode && locations[mode]?.date) ?? localDate(new Date()), time: "09:00",
+      zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  }
   createEffect(() => writeSession("navigation", {
     folder: selectedFolder(), message: selectedMessage(), query: searchQuery(), followUp: followUpView(),
     view: view(),
@@ -111,9 +122,11 @@ export function App(props: { info: UiInfo }) {
   createEffect(() => { if (palette()) updateOnboardingUi({ palette_used: true }); });
   onMount(async () => {
     window.addEventListener("keydown", onGlobalKey);
+    const stopCalendars = onStoreChanged(() => { void refreshCalendars(); });
     const stopDaemon = await watchDaemon(setDaemon);
     const stopUi = await listen<UiCommand>("ui_command", (e) => {
       const c = e.payload;
+      setSlot(undefined);
       setPalette(null);
       setEventDialog(null);
       setSpamDialog(null);
@@ -122,7 +135,7 @@ export function App(props: { info: UiInfo }) {
         const start = new Date(c.start_at * 1000);
         batch(() => {
           setView("Calendar");
-          setEventTarget({ calendar: c.calendar, event: c.event, date: c.all_day ? start.toISOString().slice(0, 10) : localDate(start) });
+          setEventTarget({ event: c.event, date: c.all_day ? start.toISOString().slice(0, 10) : localDate(start) });
         });
         return;
       }
@@ -139,6 +152,7 @@ export function App(props: { info: UiInfo }) {
     });
     onCleanup(() => {
       window.removeEventListener("keydown", onGlobalKey);
+      void stopCalendars.then(stop => stop());
       stopDaemon();
       stopUi();
       stopConfig();
@@ -146,7 +160,7 @@ export function App(props: { info: UiInfo }) {
   });
   return (
     <div class="app">
-      <TitleBar platform={props.info.platform} navigation={
+      <TitleBar platform={props.info.platform} onNewEvent={newEvent} canCreateEvent={!!writable().length} navigation={
         <div ref={viewTabs} class="view-tabs" role="tablist" aria-label="Main view" onKeyDown={onTabKey}>
           <For each={mainViews}>{name =>
             <button id={"tab-" + name} role="tab" aria-selected={view() === name} aria-controls="main-view"
@@ -184,12 +198,12 @@ export function App(props: { info: UiInfo }) {
           <ReadingPane />
           <Show when={calendarMode()} keyed>{mode => <DayPanel full={mode === "calendar"} location={locations[mode]}
             remember={location => { locations[mode] = location; writeSession(mode, location); }}
-            expand={expandDayPanel}
+            expand={expandDayPanel} catalogue={catalogue} canCreateEvent={!!writable().length} createEvent={setSlot}
             onClose={() => {
               if (mode === "dayPanel") toggleDayPanel();
               else { setView("Mail"); viewTabs.querySelector<HTMLButtonElement>("#tab-Mail")?.focus(); }
             }}
-            target={mode === "calendar" ? eventTarget() : undefined} onTargetOpened={() => setEventTarget(undefined)} />}</Show>
+            target={eventTarget()} onTargetOpened={() => setEventTarget(undefined)} />}</Show>
           <Show when={eventDialog()} keyed>
             {d => <EventDialog message={d.message} from={d.from} onClose={() => setEventDialog(null)} />}
           </Show>
@@ -219,6 +233,12 @@ export function App(props: { info: UiInfo }) {
         <span class="statusbar-spacer" />
         <span>Familiar {props.info.version}</span>
       </footer>
+      <Show when={slot()}>{t => <NewEvent {...t()} calendars={writable()} onClose={() => setSlot(undefined)}
+        onSaved={(calendar, day, time, zone) => {
+          setSlot(undefined);
+          if (calendarMode()) setEventTarget({ date: zone === "UTC" && time ? localDate(new Date(day + "T" + time + "Z")) : day });
+          notify("Added to " + calendar.account + " · " + calendar.name);
+        }} />}</Show>
       <Show when={spamDialog()}>
         {(d) => <SpamDialog message={d().message} saved={d().saved} onClose={() => setSpamDialog(null)} />}
       </Show>

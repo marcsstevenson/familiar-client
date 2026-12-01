@@ -4,8 +4,10 @@ import { isCommandError, run } from "../api";
 import { EventFields } from "./EventFields";
 import { type Calendar, type Draft, addInput, draftOf, problem } from "./proposals";
 
-export function NewEvent(props: {
-  date: string; endDate?: string; time: string; zone: string; calendars: Calendar[];
+export type EventSlot = { date: string; endDate?: string; time: string; zone: string };
+
+export function NewEvent(props: EventSlot & {
+  calendars: Calendar[];
   onClose: () => void; onSaved: (calendar: Calendar, date: string, time: string | undefined, zone: string) => void;
 }) {
   const initial = draftOf({
