@@ -31,7 +31,7 @@
   font: inherit; color: inherit; background: transparent; border: 0; border-radius: var(--radius-sm); cursor: pointer; padding: 3px;
 }
 .mini-month button:hover, .month-day:hover, .month-more:hover, .week-date:hover { background: var(--bg-hover); }
-.mini-month [aria-current=date], .month-day[aria-current=date] { background: var(--bg-selected); font-weight: 700; }
+.mini-month [aria-current=date], .month-day.selected { background: var(--bg-selected); font-weight: 700; }
 .mini-month .outside, .month-day.outside { color: var(--text-muted); }
 .full-calendar .day-nav { flex-wrap: wrap; }
 .full-calendar .day-nav input { flex: 0 1 auto; }
@@ -59,6 +59,9 @@
 .month-cells .in-range { background: var(--bg-selected); }
 .month-week > :is(.month-day, .month-entry, .month-more) { position: relative; }
 .month-day { grid-row: 1; justify-self: start; min-width: 28px; margin: 2px; }
+:is(.month-day, .week-date)[aria-current=date] {
+  background: var(--accent); color: var(--text-on-accent); font-weight: 700;
+}
 .month-entry { min-width: 0; margin: 1px 2px; }
 .month-entry .day-event { padding-block: 0; }
 .month-entry small { display: none; }
