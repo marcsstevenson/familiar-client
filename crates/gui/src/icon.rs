@@ -41,8 +41,8 @@ mod taskbar {
             System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, IPersistFile, STGM_READWRITE},
             UI::{
                 Shell::{
-                    IShellLinkW, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW, SHChangeNotify,
-                    SHUpdateImageW, Shell_GetCachedImageIndexW, ShellLink,
+                    IShellLinkW, SHCNE_ASSOCCHANGED, SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT,
+                    SHCNF_IDLIST, SHCNF_PATHW, SHChangeNotify, ShellLink,
                 },
                 WindowsAndMessaging::{ICON_BIG, ICON_SMALL, SendMessageW, WM_GETICON, WM_SETICON},
             },
@@ -109,36 +109,30 @@ mod taskbar {
         icons.add_entry(ico::IconDirEntry::encode_as_png(&image)?);
         let mut encoded = Vec::new();
         icons.write(&mut encoded)?;
-        // Keep the pinned icon's cache key. Explorer can continue painting the old
-        // system-image-list entry even after a shortcut starts pointing elsewhere.
-        let first = dir.join("accent-a.ico");
-        let icon_path = if current == dir.join("accent-b.ico") {
-            current.clone()
-        } else {
-            first
-        };
-        fs::create_dir_all(dir)?;
+        let icon_path = dir.join("taskbar.ico");
         let icon_name = HSTRING::from(icon_path.as_os_str());
-        // Look up the existing slot before replacing its source. The first
-        // write has no old slot; saving the shortcut creates the association.
-        let slot = if icon_path.is_file() {
-            unsafe { Shell_GetCachedImageIndexW(&icon_name, 0, 0) }
-        } else {
-            -1
-        };
         if !fs::read(&icon_path).is_ok_and(|b| b == encoded) {
+            fs::create_dir_all(dir)?;
             let staged = icon_path.with_extension(format!("{}.tmp", std::process::id()));
             fs::write(&staged, encoded)?;
             fs::rename(staged, &icon_path)?;
+        } else if current == icon_path {
+            return Ok(());
         }
         unsafe {
             if current != icon_path {
                 link.SetIconLocation(&icon_name, 0)?;
                 file.Save(&name, true)?;
             }
-            if slot >= 0 {
-                SHUpdateImageW(&icon_name, 0, 0, slot);
-            }
+            // Windows 11 can keep painting the old button even when both the
+            // shortcut and the system image list already return the new pixels.
+            // Invalidate the Shell icon cache only when the artwork or pin changed.
+            SHChangeNotify(
+                SHCNE_ASSOCCHANGED,
+                SHCNF_IDLIST | SHCNF_FLUSHNOWAIT,
+                None,
+                None,
+            );
             SHChangeNotify(
                 SHCNE_UPDATEITEM,
                 SHCNF_PATHW | SHCNF_FLUSHNOWAIT,
