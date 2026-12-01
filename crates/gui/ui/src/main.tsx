@@ -43,7 +43,7 @@ if (mainWindow && !info.bench && !info.config_error) {
 }
 await initPreferences();
 initTheme();
-if (info.platform !== "macos") followWindowIcon(info.platform);
+if (info.platform !== "macos") followWindowIcon();
 if (mainWindow) {
   installComposeKeys();
   await getCurrentWindow().onCloseRequested(async e => {
