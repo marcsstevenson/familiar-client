@@ -6,7 +6,7 @@ import { listen } from "@tauri-apps/api/event";
 import { For, Show, batch, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { registerBuiltinActions } from "./actions/builtin";
 import { onGlobalKey, registerAction, setKeyOverrides } from "./actions/registry";
-import { GetStarted, GetStartedLink } from "./onboarding/GetStarted";
+import { GetStarted, GetStartedLink } from "./onboarding/GetStartedPanel";
 import { ShortcutSheet } from "./onboarding/ShortcutSheet";
 import { getStartedOpen, loadOnboardingUi, refreshFacts, setGetStartedOpen, setShortcutsOpen, shortcutsOpen, stopTips, tip, updateOnboardingUi } from "./onboarding/getStarted";
 import { type DaemonState, type UiInfo, watchDaemon } from "./api";

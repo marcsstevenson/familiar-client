@@ -14,7 +14,7 @@ function calendarScroller(el: HTMLElement, defaultTop = 0) {
 }
 
 type ViewProps = {
-  dates: string[]; events: CalEvent[]; date: string;
+  dates: string[]; events: CalEvent[]; date: string; today: string;
   card: (event: CalEvent, prefix?: string) => JSX.Element;
   openDay: (date: string) => void;
 };
@@ -45,7 +45,8 @@ export function TimeView(props: ViewProps & {
   return <div class="time-view" classList={{ "week-view": week() }}>
     <div class="time-head">
       <For each={props.dates}>{date => <div>
-        <Show when={week()}><button class="week-date" onClick={() => props.openDay(date)}>{weekday(date)} {Number(date.slice(8))}</button></Show>
+        <Show when={week()}><button class="week-date" aria-current={date === props.today ? "date" : undefined}
+          onClick={() => props.openDay(date)}>{weekday(date)} {Number(date.slice(8))}</button></Show>
         <div class="day-all"><span>All day</span><div><For each={props.events.filter(e => e.all_day && onDay(e, date))}>{e => props.card(e)}</For></div></div>
       </div>}</For>
     </div>
@@ -170,8 +171,9 @@ export function MonthView(props: ViewProps & {
           onDblClick={e => {
             if (props.writable && e.button === 0) props.create(date, date, startTime(e.currentTarget, e.clientY));
           }} />}</For></div>
-        <For each={week}>{date => <button class="month-day" classList={{ outside: date.slice(0, 7) !== props.date.slice(0, 7) }}
-          aria-label={dateWords(date)} aria-current={date === props.date ? "date" : undefined}
+        <For each={week}>{date => <button class="month-day"
+          classList={{ outside: date.slice(0, 7) !== props.date.slice(0, 7), selected: date === props.date }}
+          aria-label={dateWords(date)} aria-current={date === props.today ? "date" : undefined}
           onClick={() => props.openDay(date)}>{Number(date.slice(8))}</button>}</For>
         <For each={layout().entries}>{x => <div class="month-entry" style={{
           "grid-column": (x.first + 1) + " / " + (x.last + 2), "grid-row": x.row + 2,

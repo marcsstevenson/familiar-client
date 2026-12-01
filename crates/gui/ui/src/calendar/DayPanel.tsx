@@ -27,6 +27,7 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   target?: { calendar: number; event: number; date: string }; onTargetOpened: () => void }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [now, setNow] = createSignal(Date.now());
+  const today = createMemo(() => localDate(new Date(now())));
   const location = props.location;
   const [date, setDate] = createSignal(location?.date ?? localDate(new Date()));
   const [catalogue, { refetch: refreshCalendars }] = createResource(() => run("cal.calendars", {}));
@@ -119,7 +120,10 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   }
   const rangeTitle = () => view() === "Month" ? new Date(date() + "T12:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })
     : view() === "Day" ? dateWords(date()) : dateWords(period().from) + " – " + dateWords(nextDate(period().from, period().days - 1));
-  const viewProps = { get dates() { return dates(); }, get events() { return visible(); }, get date() { return date(); }, card, openDay };
+  const viewProps = {
+    get dates() { return dates(); }, get events() { return visible(); },
+    get date() { return date(); }, get today() { return today(); }, card, openDay,
+  };
   return (
     <aside class="day-panel" classList={{ "full-calendar": props.full }} tabindex="-1" aria-label={props.full ? "Full calendar" : "Day calendar"} onKeyDown={e => {
       if (slot() || selected() !== undefined || e.defaultPrevented) return;
