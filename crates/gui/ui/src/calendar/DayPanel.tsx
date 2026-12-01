@@ -166,8 +166,10 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
           onClick={() => setSearching(!searching())}>{searching() ? "Close search" : "Search events"}</button>
         <MiniMonth date={date()} navigate={navigate} />
         <div class="calendar-key-heading"><h3>Calendars</h3>
-          <button type="button" aria-label={configuring() ? "Done configuring calendars" : "Configure calendars"}
-            onClick={() => setConfiguring(!configuring())}>{configuring() ? "Done" : "Configure"}</button>
+          <button type="button" aria-label="Configure calendars" aria-pressed={configuring()}
+            title={configuring() ? "Done configuring calendars" : "Configure calendars"} onClick={() => setConfiguring(!configuring())}>
+            <span aria-hidden="true">⚙</span>
+          </button>
         </div>
         <Show when={!configuring() && calendars().length > 0 && !enabled().length}><p>No calendars selected.</p></Show>
         <For each={[...new Set(sidebarCalendars().map(c => c.account))]}>{account =>
