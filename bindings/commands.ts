@@ -191,6 +191,8 @@ export type ApiInput = {
   path: string;
 };
 
+export type Array_of_CalEvent = Array<CalEvent>;
+
 export type Array_of_LinkedEvent = Array<LinkedEvent>;
 
 export type AttachmentInfo = {
@@ -567,6 +569,23 @@ export type CalRsvpInput = {
   wait?: boolean;
   /** Seconds --wait waits at most (default 60). */
   wait_secs?: number | null;
+};
+
+export type CalSearchInput = {
+  /** Only events with file attachments. */
+  attachments?: boolean;
+  /** Local calendar IDs to search. Omit to search every account's calendars. */
+  calendars?: Array<number> | null;
+  /** Earliest day to include (YYYY-MM-DD). */
+  from?: string | null;
+  /** Only events or recurring series created from an email. */
+  linked_email?: boolean;
+  /** Text in the subject, location, notes preview, organiser or an attendee. */
+  query?: string;
+  /** Latest day to include (YYYY-MM-DD). */
+  to?: string | null;
+  /** Time zone for date boundaries and results. Defaults to the computer's zone. */
+  tz?: string | null;
 };
 
 export type CalShowInput = {
@@ -2122,6 +2141,8 @@ export interface Commands {
   "cal.propose": { input: CalProposeInput; output: CalProposeOutput };
   /** Answer a meeting invitation */
   "cal.rsvp": { input: CalRsvpInput; output: WriteOutput };
+  /** Search synced calendar events */
+  "cal.search": { input: CalSearchInput; output: Array_of_CalEvent };
   /** Show an event, its guests, reminder and notes preview */
   "cal.show": { input: CalShowInput; output: CalShowOutput };
   /** Show which config file is used */
@@ -2259,6 +2280,7 @@ export const COMMAND_NAMES = [
   "cal.list",
   "cal.propose",
   "cal.rsvp",
+  "cal.search",
   "cal.show",
   "config.path",
   "config.validate",

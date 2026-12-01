@@ -79,6 +79,91 @@ fn sync_store(data: &Path) {
 }
 
 #[test]
+fn search_combines_calendar_dates_attachments_and_source_email() {
+    use familiar_store::{EventData, NewCalendar, NewFolder, NewMessage};
+
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = Writer::open(&dir.path().join("store")).unwrap();
+    let calendar = w
+        .write(|tx| {
+            let account = tx.upsert_account(&NewAccount {
+                key: "work".into(),
+                ..Default::default()
+            })?;
+            let calendar = tx.upsert_calendar(&NewCalendar {
+                account,
+                remote_id: "work".into(),
+                ..Default::default()
+            })?;
+            let folder = tx.upsert_folder(&NewFolder {
+                account,
+                ..Default::default()
+            })?;
+            let mail = tx.upsert_message(&NewMessage {
+                account,
+                folder,
+                ..Default::default()
+            })?;
+            tx.link_event_mail(calendar, "series", mail)?;
+            for (id, linked, attached) in [
+                ("both", true, true),
+                ("email", true, false),
+                ("file", false, true),
+            ] {
+                tx.upsert_event(
+                    &EventData {
+                        account,
+                        calendar,
+                        remote_id: id.into(),
+                        subject: id.into(),
+                        series_master_id: linked.then(|| "series".into()),
+                        has_attachments: attached,
+                        preview: "Tūī survey".into(),
+                        is_all_day: true,
+                        start_at: 86400,
+                        end_at: 3 * 86400,
+                        ..Default::default()
+                    },
+                    1,
+                )?;
+            }
+            Ok(calendar)
+        })
+        .unwrap();
+    let search = |filters: &[&str]| {
+        let mut args = vec!["cal", "search", "--json", "--tz", "Pacific/Auckland"];
+        args.extend_from_slice(filters);
+        let (code, out, err) = fam(dir.path(), &args);
+        assert_eq!(code, 0, "{err}");
+        serde_json::from_str::<Vec<Value>>(&out)
+            .unwrap()
+            .into_iter()
+            .map(|v| v["subject"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(search(&["--linked-email"]), ["both", "email"]);
+    assert_eq!(search(&["--attachments"]), ["both", "file"]);
+    assert_eq!(
+        search(&[
+            "--query",
+            "TŪĪ",
+            "--linked-email",
+            "--attachments",
+            "--calendars",
+            &calendar.0.to_string(),
+            "--from",
+            "1970-01-03",
+            "--to",
+            "1970-01-03"
+        ]),
+        ["both"]
+    );
+    assert!(search(&["--from", "1970-01-04"]).is_empty());
+    assert!(search(&["--to", "1970-01-01"]).is_empty());
+    assert!(search(&["--calendars", "999"]).is_empty());
+}
+
+#[test]
 fn family_room_lists_in_auckland_time() {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();

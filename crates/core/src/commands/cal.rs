@@ -348,6 +348,124 @@ fn event_summary(e: familiar_store::Event, a: &Account, c: &Calendar, zone: Tz) 
     }
 }
 
+/// Search the device's synced calendar events.
+pub struct CalSearch;
+
+/// Filters can be combined or used without search text.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct CalSearchInput {
+    /// Text in the subject, location, notes preview, organiser or an attendee.
+    pub query: String,
+    /// Local calendar IDs to search. Omit to search every account's calendars.
+    pub calendars: Option<Vec<i64>>,
+    /// Earliest day to include (YYYY-MM-DD).
+    pub from: Option<String>,
+    /// Latest day to include (YYYY-MM-DD).
+    pub to: Option<String>,
+    /// Only events with file attachments.
+    pub attachments: bool,
+    /// Only events or recurring series created from an email.
+    pub linked_email: bool,
+    /// Time zone for date boundaries and results. Defaults to the computer's zone.
+    pub tz: Option<String>,
+}
+
+impl Command for CalSearch {
+    type Input = CalSearchInput;
+    type Output = Vec<CalEvent>;
+    const SPEC: CommandSpec = CommandSpec {
+        path: &["cal", "search"],
+        summary: "Search synced calendar events",
+        description: "Finds events on this device in chronological order. Both dates are inclusive. Without dates the full synced calendar is searched.",
+        access: Access::Read,
+        errors: &[ErrorKind::Usage, ErrorKind::NotFound],
+    };
+
+    fn run(&self, _ctx: &Context<'_>, input: Self::Input) -> Result<Self::Output, CommandError> {
+        let zone = zone_of(input.tz.as_deref())?;
+        let mut range = EventRange::utc(i64::MIN, i64::MAX);
+        let midnight = |day: NaiveDate| day.and_hms_opt(0, 0, 0).expect("midnight exists");
+        let parse = |s: &str| {
+            NaiveDate::parse_from_str(s, "%Y-%m-%d").map_err(|_| {
+                CommandError::new(
+                    ErrorKind::Usage,
+                    format!("invalid date {s:?}, use YYYY-MM-DD"),
+                )
+            })
+        };
+        if let Some(from) = &input.from {
+            let start = midnight(parse(from)?);
+            range.start = tz::local_to_utc(start, zone).timestamp();
+            range.floating_start = start.and_utc().timestamp();
+        }
+        if let Some(to) = &input.to {
+            let next = parse(to)?
+                .succ_opt()
+                .ok_or_else(|| CommandError::new(ErrorKind::Usage, "end date out of range"))?;
+            let end = midnight(next);
+            range.end = tz::local_to_utc(end, zone).timestamp();
+            range.floating_end = end.and_utc().timestamp();
+        }
+        if range.floating_start >= range.floating_end {
+            return Err(CommandError::new(
+                ErrorKind::Usage,
+                "From must be on or before To",
+            ));
+        }
+        let query = input.query.trim().to_lowercase();
+        let mut reader = open(&DaemonPaths::resolve()?)?;
+        reader
+            .snapshot(|r| {
+                let mut calendars = std::collections::HashMap::new();
+                for a in r.accounts()? {
+                    for c in r.calendars(a.id)? {
+                        if input
+                            .calendars
+                            .as_ref()
+                            .is_none_or(|ids| ids.contains(&c.id.0))
+                        {
+                            calendars.insert(c.id, (a.clone(), c));
+                        }
+                    }
+                }
+                let ids: Vec<_> = calendars.keys().copied().collect();
+                let events = if input.linked_email {
+                    r.mail_linked_events_in(&ids, range)?
+                } else {
+                    r.events_in(&ids, range)?
+                };
+                Ok(events
+                    .into_iter()
+                    .filter(|e| {
+                        let d = &e.data;
+                        let contains = |s: &str| s.to_lowercase().contains(&query);
+                        !d.is_cancelled
+                            && (!input.attachments || d.has_attachments)
+                            && (query.is_empty()
+                                || [
+                                    &d.subject,
+                                    &d.location,
+                                    &d.preview,
+                                    &d.organizer.name,
+                                    &d.organizer.addr,
+                                ]
+                                .into_iter()
+                                .any(|s| contains(s))
+                                || d.attendees
+                                    .iter()
+                                    .any(|a| contains(&a.name) || contains(&a.addr)))
+                    })
+                    .map(|e| {
+                        let (account, cal) = &calendars[&e.data.calendar];
+                        event_summary(e, account, cal, zone)
+                    })
+                    .collect())
+            })
+            .map_err(store_err)
+    }
+}
+
 /// `fam cal show`.
 pub struct CalShow;
 
