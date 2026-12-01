@@ -30,6 +30,7 @@ export type DesktopPreferences = {
   collapsed: string[];
   calendar_view: import("./calendar/timeline").CalendarView;
   hidden_calendars: string[];
+  muted_calendars: string[];
   sender_calendars: Record<string, { account: string; name: string; remote_id?: string }>;
   sort: import("./list/api").Sort;
   unread_only: boolean;

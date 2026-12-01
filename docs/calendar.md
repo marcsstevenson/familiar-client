@@ -155,7 +155,12 @@ days in either direction to include them in one event. The height of the first
 click sets the start time to the nearest hour from 6 am to 6 pm. Three quarters
 down gives 3 pm. The suggested end is an hour later on the last selected day.
 Click a date number or **more** to open its day. In Day, 3-day and Week, select a half-hour
-to start an event. Calendar visibility and the last full view are saved on this device.
+to start an event.
+
+Use **Configure** to choose which calendars appear in the sidebar. Click a calendar's
+pill to hide its events across calendar views, including the mail day panel. Its dot
+becomes hollow. Click the pill again to show its events. Enabled writable calendars
+remain available when creating events. Familiar remembers both choices on this device.
 
 The **Mail** tab returns to the open message and list. A `fam ui open` or
 `fam ui folder` request also returns to Mail and selects its requested item.

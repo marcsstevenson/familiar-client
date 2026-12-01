@@ -18,10 +18,13 @@
 .calendar-sidebar legend, .calendar-sidebar h3 { font-weight: 600; }
 .calendar-key-items { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
 .calendar-sidebar label { width: 100%; display: flex; align-items: baseline; gap: var(--space-2); overflow-wrap: anywhere; }
-.calendar-pill { display: inline-flex; align-items: baseline; gap: var(--space-2); max-width: 100%; overflow-wrap: anywhere;
-  font-size: var(--text-sm); border-radius: 1em; padding: 2px var(--space-3);
+.calendar-sidebar .calendar-pill { display: inline-flex; align-items: baseline; gap: var(--space-2); max-width: 100%; overflow-wrap: anywhere;
+  font-size: var(--text-sm); border: 1px solid transparent; border-radius: 1em; padding: 2px var(--space-3); cursor: pointer; text-align: start;
   background: color-mix(in srgb, var(--calendar-color) 14%, var(--bg-sidebar)); }
+.calendar-pill[aria-pressed=false] { color: var(--text-muted); background: transparent; border-color: var(--border); }
+.calendar-sidebar .calendar-pill:hover { border-color: currentColor; }
 .calendar-pill i { background: var(--calendar-color); }
+.calendar-pill[aria-pressed=false] i { background: transparent; border: 1px solid currentColor; }
 .calendar-sidebar i { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 .mini-month header { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 .mini-month > div, .month-weekdays, .month-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }

@@ -9,7 +9,7 @@ import { NewEvent } from "./NewEvent";
 import { AgendaView, MonthView, TimeView } from "./CalendarViews";
 import { MiniMonth } from "./MiniMonth";
 import { dateWords, type Calendar } from "./proposals";
-import { calendarView, calendarVisible, chooseView, setCalendarVisible, writableCalendars } from "./preferences";
+import { calendarEnabled, calendarMuted, calendarView, chooseView, setCalendarEnabled, toggleCalendarDisplay, writableCalendars } from "./preferences";
 import { calendarRange, datesFrom, localDate, nextDate, shiftMonth, views, type CalendarView } from "./timeline";
 import "./full-calendar.css";
 import "./day-panel.css";
@@ -57,10 +57,10 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     props.onTargetOpened();
   });
   createEffect(() => props.remember({ date: date(), event: menu() ? undefined : selected() }));
-  const enabled = createMemo(() => calendars().filter(c => calendarVisible(c)));
+  const enabled = createMemo(() => calendars().filter(calendarEnabled));
   const sidebarCalendars = () => configuring() ? calendars() : enabled();
   const writable = createMemo(() => writableCalendars(calendars()));
-  const hiddenIds = createMemo(() => new Set(calendars().filter(c => !calendarVisible(c)).map(c => c.id)));
+  const hiddenIds = createMemo(() => new Set(calendars().filter(c => !calendarEnabled(c) || calendarMuted(c)).map(c => c.id)));
   const visible = createMemo(() => (result()?.events ?? [])
     .filter(e => !e.cancelled && !hiddenIds().has(e.calendar_id)));
   const [revision, setRevision] = createSignal(0);
@@ -129,8 +129,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     </button>;
   }
   function checkbox(c: Calendar) {
-    return <label><input type="checkbox" checked={calendarVisible(c)}
-      onChange={e => setCalendarVisible(c, e.currentTarget.checked)} />
+    return <label><input type="checkbox" checked={calendarEnabled(c)}
+      onChange={e => setCalendarEnabled(c, e.currentTarget.checked)} />
       <i style={{ background: color(c.id) }} /><span>{!props.full && c.account + " · "}{c.name}{c.can_edit ? "" : " (read-only)"}</span></label>;
   }
   const rangeTitle = () => view() === "Month" ? new Date(date() + "T12:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })
@@ -165,7 +165,9 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
           <fieldset><legend>{account}</legend><div class="calendar-key-items">
             <For each={sidebarCalendars().filter(c => c.account === account)}>{c =>
               <Show when={configuring()} fallback={
-                <span class="calendar-pill" style={{ "--calendar-color": color(c.id) }}><i />{c.name}</span>
+                <button type="button" class="calendar-pill" style={{ "--calendar-color": color(c.id) }}
+                  aria-pressed={!calendarMuted(c)} title={(calendarMuted(c) ? "Show " : "Hide ") + c.name + " events"}
+                  onClick={() => toggleCalendarDisplay(c)}><i aria-hidden="true" /><span>{c.name}</span></button>
               }>{checkbox(c)}</Show>
             }</For>
           </div></fieldset>

@@ -74,9 +74,12 @@ pub struct Desktop {
     /// Calendar display mode.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub calendar_view: Option<CalendarView>,
-    /// Hidden calendars by account and provider ID.
+    /// Calendars disabled in Configure, by account and provider ID.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub hidden_calendars: Option<Vec<String>>,
+    /// Calendars whose events are hidden with the sidebar pill.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub muted_calendars: Option<Vec<String>>,
     /// Preferred calendar for each sender.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sender_calendars: Option<BTreeMap<String, SenderCalendar>>,
