@@ -139,6 +139,8 @@ async function mount(page, main) {
       return rgba?.length === 64 * 64 * 4 && rgba.some((r, i) =>
         i % 4 === 0 && r === 0x99 && rgba[i + 1] === 0xd9 && rgba[i + 2] === 0xea && rgba[i + 3] === 255);
     })));
+    // Sample inside the feather cutout of the 64px native icon.
+    assert.equal(await main.evaluate(() => window.iconPixels[(20 * 64 + 10) * 4 + 3]), 0);
     assert.ok(decodeURIComponent(await main.locator(".titlebar-icon").getAttribute("src")).includes("#99d9ea"));
     await dialog.getByRole("button", { name: "Violet", exact: true }).click();
     assert.equal(await hex.inputValue(), "#8A5CF6");

@@ -4,7 +4,7 @@ import kea from "./assets/kea.svg?raw";
 import { luminance } from "./colour";
 import { accent, DEFAULT_ACCENT } from "./theme";
 
-/** Transparent cutouts reveal the title bar. The native icon uses contrasting feathers. */
+/** Transparent cutouts let the host background show through the kea. */
 export function iconUrl(cutouts: "transparent" | "contrast" = "contrast"): string {
   const colour = accent() ?? DEFAULT_ACCENT;
   const channel = (i: number) => parseInt(colour.slice(i, i + 2), 16);
@@ -13,11 +13,11 @@ export function iconUrl(cutouts: "transparent" | "contrast" = "contrast"): strin
   return "data:image/svg+xml," + encodeURIComponent(svg);
 }
 
-/** Each native window gets the same rendering as the title bar. */
+/** Keep the native window and taskbar cutouts transparent for every accent. */
 export function followWindowIcon(): void {
   createRoot(() => createEffect(() => {
     const image = new Image();
-    image.src = iconUrl();
+    image.src = iconUrl("transparent");
     // A native picker can stream colour changes as the pointer moves.
     let current = true;
     const timer = window.setTimeout(async () => {
