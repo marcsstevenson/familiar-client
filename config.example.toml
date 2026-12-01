@@ -30,7 +30,8 @@ unread_only = false
 day_panel_open = false
 calendar_view = "Week"     # Day, 3-day, Week, Fortnight, Month or Agenda
 collapsed = []             # "a:<account>" or "f:<account>:<provider folder ID>"
-hidden_calendars = []      # "<account>:<provider calendar ID>"
+hidden_calendars = []      # Disabled in Configure: "<account>:<provider calendar ID>"
+muted_calendars = []       # Events hidden with a calendar pill, using the same key
 # [desktop.sender_calendars]
 # "sender@example.org" = { account = "hotmail", name = "Family Room", remote_id = "provider-id" }
 
