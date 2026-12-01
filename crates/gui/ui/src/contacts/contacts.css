@@ -25,7 +25,7 @@
 .contacts-view button:enabled { cursor: pointer; }
 .contacts-view button:hover:enabled { background: var(--bg-hover); }
 .contacts-view button.contact-primary { background: var(--accent); color: var(--text-on-accent); border-color: var(--accent); }
-.contacts-view button.contact-primary:hover:enabled { filter: brightness(.92); }
+.contacts-view button.contact-primary:hover:enabled { background: var(--bg-hover); color: var(--accent); }
 .contacts-view button:disabled { opacity: .55; }
 .contacts-list { overflow-y: auto; min-height: 0; }
 .contact-views, .contact-selection, .contacts-result {

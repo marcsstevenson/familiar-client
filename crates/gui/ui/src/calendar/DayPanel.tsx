@@ -1,16 +1,15 @@
-import { For, Match, Show, Switch, batch, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
-import type { CalEvent } from "../../../../../bindings/commands";
+import { type Resource, For, Match, Show, Switch, batch, createEffect, createMemo, createResource, createSignal, onCleanup, onMount } from "solid-js";
+import type { CalCalendarsOutput, CalEvent } from "../../../../../bindings/commands";
 import { isCommandError, run } from "../api";
 import { onStoreChanged } from "../list/api";
-import { notify } from "../state";
 import { EventDetails } from "./EventDetails";
 import type { MenuPoint } from "./EventMenu";
-import { NewEvent } from "./NewEvent";
+import type { EventSlot } from "./NewEvent";
 import { AgendaView, MonthView, TimeView } from "./CalendarViews";
 import { MiniMonth } from "./MiniMonth";
 import { CalendarSearch } from "./CalendarSearch";
 import { dateWords, type Calendar } from "./proposals";
-import { calendarEnabled, calendarMuted, calendarView, chooseView, setCalendarEnabled, toggleCalendarDisplay, writableCalendars } from "./preferences";
+import { calendarEnabled, calendarMuted, calendarView, chooseView, setCalendarEnabled, toggleCalendarDisplay } from "./preferences";
 import { calendarRange, datesFrom, localDate, nextDate, shiftMonth, views, type CalendarView } from "./timeline";
 import "./full-calendar.css";
 import "./day-panel.css";
@@ -25,13 +24,14 @@ export type CalendarLocation = { date: string; event?: number };
 
 export function DayPanel(props: { full: boolean; location?: CalendarLocation; remember: (location: CalendarLocation) => void;
   expand: () => void; onClose: () => void;
-  target?: { calendar: number; event: number; date: string }; onTargetOpened: () => void }) {
+  catalogue: Resource<CalCalendarsOutput>; canCreateEvent: boolean; createEvent: (slot: EventSlot) => void;
+  target?: CalendarLocation; onTargetOpened: () => void }) {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const [now, setNow] = createSignal(Date.now());
   const today = createMemo(() => localDate(new Date(now())));
   const location = props.location;
   const [date, setDate] = createSignal(location?.date ?? localDate(new Date()));
-  const [catalogue, { refetch: refreshCalendars }] = createResource(() => run("cal.calendars", {}));
+  const catalogue = props.catalogue;
   const [configuring, setConfiguring] = createSignal(false);
   const [searching, setSearching] = createSignal(false);
   let searchButton: HTMLButtonElement | undefined;
@@ -45,7 +45,6 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
   }));
   const calendars = () => catalogue.error ? [] : catalogue()?.calendars ?? [];
   const result = () => range.error || range()?.query !== period() ? undefined : range();
-  const [slot, setSlot] = createSignal<{ date: string; endDate?: string; time: string; zone: string }>();
   const [selected, select] = createSignal<number | undefined>(location?.event);
   const [menu, setMenu] = createSignal<MenuPoint>();
   let trigger: HTMLButtonElement | undefined;
@@ -53,17 +52,16 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     const target = props.target;
     if (!target) return;
     setSearching(false);
-    setSlot(undefined);
     setMenu(undefined);
     trigger = undefined;
     setDate(target.date);
     select(target.event);
+    if (target.event === undefined) void refreshDay();
     props.onTargetOpened();
   });
   createEffect(() => props.remember({ date: date(), event: menu() ? undefined : selected() }));
   const enabled = createMemo(() => calendars().filter(calendarEnabled));
   const sidebarCalendars = () => configuring() ? calendars() : enabled();
-  const writable = createMemo(() => writableCalendars(calendars()));
   const hiddenIds = createMemo(() => new Set(calendars().filter(c => !calendarEnabled(c) || calendarMuted(c)).map(c => c.id)));
   const visible = createMemo(() => (result()?.events ?? [])
     .filter(e => !e.cancelled && !hiddenIds().has(e.calendar_id)));
@@ -73,11 +71,11 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     const fallback = ["blue", "green", "purple", "orange", "teal", "pink"];
     return CSS.supports("color", value) ? value : "var(--folder-" + fallback[id % fallback.length] + ")";
   };
-  let heading!: HTMLHeadingElement;
+  let panel!: HTMLElement;
   onMount(() => {
-    if (!document.activeElement?.closest('[role="tablist"]')) heading.focus();
+    if (!document.activeElement?.closest('[role="tablist"]')) panel.focus();
     const timer = setInterval(() => setNow(Date.now()), 60_000);
-    const stop = onStoreChanged(() => { void refreshDay(); void refreshCalendars(); if (searching() || selected() !== undefined) setRevision(n => n + 1); });
+    const stop = onStoreChanged(() => { void refreshDay(); if (searching() || selected() !== undefined) setRevision(n => n + 1); });
     onCleanup(() => { clearInterval(timer); void stop.then(f => f()); });
   });
 
@@ -117,8 +115,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     if (new Date(date + "T" + time).getTime() !== at ||
         local.getTimezoneOffset() !== new Date(at + 3600_000).getTimezoneOffset()) {
       const stamp = local.toISOString();
-      setSlot({ date: stamp.slice(0, 10), time: stamp.slice(11, 16), zone: "UTC" });
-    } else setSlot({ date, time, zone });
+      props.createEvent({ date: stamp.slice(0, 10), time: stamp.slice(11, 16), zone: "UTC" });
+    } else props.createEvent({ date, time, zone });
   }
   function card(e: CalEvent, prefix?: string) {
     return <button class="day-event" style={{ "border-left-color": color(e.calendar_id) }}
@@ -145,8 +143,8 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
     get date() { return date(); }, get today() { return today(); }, card, openDay, pageOnWheel,
   };
   return (
-    <aside class="day-panel" classList={{ "full-calendar": props.full }} tabindex="-1" aria-label={props.full ? "Full calendar" : "Day calendar"} onKeyDown={e => {
-      if (slot() || selected() !== undefined || e.defaultPrevented) return;
+    <aside ref={panel} class="day-panel" classList={{ "full-calendar": props.full }} tabindex="-1" aria-label={props.full ? "Full calendar" : "Day calendar"} onKeyDown={e => {
+      if (selected() !== undefined || e.defaultPrevented) return;
       if (searching()) {
         if (e.key === "Escape") { e.preventDefault(); setSearching(false); searchButton?.focus(); }
         return;
@@ -156,20 +154,22 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
           (e.target instanceof Element && e.target.closest("input, select, textarea, [contenteditable=true]"))) return;
       e.preventDefault();
       // Event cards and date cells can disappear when the range changes.
-      heading.focus({ preventScroll: true });
+      panel.focus({ preventScroll: true });
       step(e.key === "ArrowLeft" ? -1 : 1);
     }}>
-      <header><h2 ref={heading} tabindex="-1">{props.full ? "Calendar" : "Day panel"}</h2>
-        <Show when={props.full}><button ref={searchButton} aria-expanded={searching()}
-          onClick={() => setSearching(!searching())}>{searching() ? "Close search" : "Search events"}</button></Show>
-        <Show when={!props.full}><button onClick={props.expand}>Open full calendar</button>
-          <button aria-label="Close day panel" onClick={props.onClose}>×</button></Show>
-      </header>
+      <Show when={!props.full}><header><h2>Day panel</h2>
+        <button onClick={props.expand}>Open full calendar</button>
+        <button aria-label="Close day panel" onClick={props.onClose}>×</button>
+      </header></Show>
       <Show when={props.full}><div class="calendar-sidebar">
+        <button ref={searchButton} class="calendar-search-toggle" aria-expanded={searching()}
+          onClick={() => setSearching(!searching())}>{searching() ? "Close search" : "Search events"}</button>
         <MiniMonth date={date()} navigate={navigate} />
         <div class="calendar-key-heading"><h3>Calendars</h3>
-          <button type="button" aria-label={configuring() ? "Done configuring calendars" : "Configure calendars"}
-            onClick={() => setConfiguring(!configuring())}>{configuring() ? "Done" : "Configure"}</button>
+          <button type="button" aria-label="Configure calendars" aria-pressed={configuring()}
+            title={configuring() ? "Done configuring calendars" : "Configure calendars"} onClick={() => setConfiguring(!configuring())}>
+            <span aria-hidden="true">⚙</span>
+          </button>
         </div>
         <Show when={!configuring() && calendars().length > 0 && !enabled().length}><p>No calendars selected.</p></Show>
         <For each={[...new Set(sidebarCalendars().map(c => c.account))]}>{account =>
@@ -197,12 +197,9 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
               <For each={views}>{v => <option value={v} selected={view() === v}>{v}</option>}</For>
             </select></Show>
         </div>
-        <div class="day-tools">
-          <Show when={!props.full}><details><summary>Calendars</summary>
-            <For each={calendars()}>{checkbox}</For>
-          </details></Show>
-          <button class="day-create" disabled={!writable().length} onClick={() => setSlot({ date: date(), time: "09:00", zone })}>+ New event</button>
-        </div>
+        <Show when={!props.full}><div class="day-tools">
+          <details><summary>Calendars</summary><For each={calendars()}>{checkbox}</For></details>
+        </div></Show>
         <Show when={range.error}>{e => <p class="day-warning" role="alert">{errorText(e())}</p>}</Show>
         <Show when={!catalogue.loading && !catalogue.error && !calendars().length}><p>No calendars have synced yet.</p></Show>
         <For each={enabled().filter(c => c.error)}>{c =>
@@ -210,10 +207,10 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         <For each={result()?.warnings}>{w => <p class="day-warning">{w}</p>}</For>
         <Show when={range.loading && !result()}><p role="status">Loading schedule…</p></Show>
         <Switch>
-          <Match when={view() === "Month" || view() === "Fortnight"}><MonthView {...viewProps} fortnight={view() === "Fortnight"} writable={!!writable().length}
-            create={(date, endDate, time) => setSlot({ date, endDate, time, zone })} /></Match>
+          <Match when={view() === "Month" || view() === "Fortnight"}><MonthView {...viewProps} fortnight={view() === "Fortnight"} writable={props.canCreateEvent}
+            create={(date, endDate, time) => props.createEvent({ date, endDate, time, zone })} /></Match>
           <Match when={view() === "Agenda"}><Show when={result()}><AgendaView {...viewProps} /></Show></Match>
-          <Match when={true}><TimeView {...viewProps} now={now()} writable={!!writable().length} create={newAt} /></Match>
+          <Match when={true}><TimeView {...viewProps} now={now()} writable={props.canCreateEvent} create={newAt} /></Match>
         </Switch>
         </Show>
         <footer>{zone.replaceAll("_", " ")}</footer>
@@ -222,16 +219,9 @@ export function DayPanel(props: { full: boolean; location?: CalendarLocation; re
         menu={menu()} onOpenDetails={() => setMenu(undefined)}
         onClose={() => {
           batch(() => { select(undefined); setMenu(undefined); });
-          (trigger?.isConnected ? trigger : heading).focus({ preventScroll: true });
+          (trigger?.isConnected ? trigger : panel).focus({ preventScroll: true });
           trigger = undefined;
         }} onChanged={() => { void refreshDay(); if (searching()) setRevision(n => n + 1); }} />}</Show>
-      <Show when={slot()}>{t => <NewEvent date={t().date} endDate={t().endDate} time={t().time} zone={t().zone} calendars={writable()} onClose={() => setSlot(undefined)}
-        onSaved={(c, day, time, savedZone) => {
-          navigate(savedZone === "UTC" && time ? localDate(new Date(day + "T" + time + "Z")) : day);
-          setSlot(undefined);
-          void refreshDay();
-          notify("Added to " + c.account + " · " + c.name);
-        }} />}</Show>
     </aside>
   );
 }
