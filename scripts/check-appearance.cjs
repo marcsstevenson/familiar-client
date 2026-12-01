@@ -46,7 +46,7 @@ async function mount(page, main) {
     await import("/src/styles/app.css");
     await (await import("/src/preferences.ts")).initPreferences();
     (await import("/src/theme.ts")).initTheme();
-    (await import("/src/icon.ts")).followWindowIcon();
+    (await import("/src/icon.ts")).followWindowIcon("windows");
     document.body.prepend(TitleBar({ platform: "windows" }), SearchBar());
     const { render } = await import("/node_modules/solid-js/web/dist/web.js");
     render(() => Attachments({ message: 1, onStatus: s => window.status = s }), document.querySelector("main"));
@@ -117,16 +117,29 @@ async function mount(page, main) {
     assert.equal(await kea.evaluate(filter), "none");
     await presets.getByRole("button", { name: "Hot pink", exact: true }).click();
     assert.equal(await hex.inputValue(), "#FF69B4");
+    // At (2, 32) the plain badge has an opaque rim. With Neon on, the
+    // same pixel lies in the translucent pink halo outside the smaller badge.
+    const waitForPinkIcon = glow => main.waitForFunction(glow => {
+      const rgba = window.iconPixels;
+      if (!rgba) return false;
+      const i = (32 * 64 + 2) * 4;
+      return rgba[i] === 255 && Math.abs(rgba[i + 1] - 105) < 5 &&
+        Math.abs(rgba[i + 2] - 180) < 5 && (glow ? rgba[i + 3] > 0 && rgba[i + 3] < 255 : rgba[i + 3] === 255);
+    }, glow);
+    await waitForPinkIcon(false);
     await neon.focus();
     await main.keyboard.press("Space");
     assert.ok(await neon.isChecked());
+    await waitForPinkIcon(true);
     assert.ok((await kea.evaluate(filter)).includes("drop-shadow"));
     const pinkShadow = await done.evaluate(el => getComputedStyle(el).boxShadow);
     assert.notEqual(pinkShadow, "none");
     await secondary.waitForFunction(() => document.documentElement.hasAttribute("data-neon"));
     await main.emulateMedia({ forcedColors: "active" });
+    await waitForPinkIcon(false);
     assert.equal(await kea.evaluate(filter), "none");
     await main.emulateMedia({ forcedColors: "none" });
+    await waitForPinkIcon(true);
     await hex.fill("#99D9");
     assert.ok(await done.isDisabled());
     await hex.fill("99D9EA");
@@ -140,7 +153,7 @@ async function mount(page, main) {
         i % 4 === 0 && r === 0x99 && rgba[i + 1] === 0xd9 && rgba[i + 2] === 0xea && rgba[i + 3] === 255);
     })));
     // Sample inside the feather cutout of the 64px native icon.
-    assert.equal(await main.evaluate(() => window.iconPixels[(20 * 64 + 10) * 4 + 3]), 0);
+    assert.equal(await main.evaluate(() => window.iconPixels[(22 * 64 + 14) * 4 + 3]), 0);
     assert.ok(decodeURIComponent(await main.locator(".titlebar-icon").getAttribute("src")).includes("#99d9ea"));
     await dialog.getByRole("button", { name: "Violet", exact: true }).click();
     assert.equal(await hex.inputValue(), "#8A5CF6");
