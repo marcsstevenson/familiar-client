@@ -16,10 +16,12 @@ fam followup cancel 4182
 
 In the desktop app: the compose window's **Remind me** menu (next to Format)
 does the same as `--remind-days`; a message's context menu has **Remind me if
-no reply** (3 days) and **Cancel reminder**. While there are reminders, the
+no reply** (3 days) and **Remove from Follow up**. While there are reminders, the
 folder pane shows **Follow up** below All inboxes, with the number due; it
 lists the waiting messages soonest due first. Rows with a reminder show its
-date, or **No reply** once it is due.
+date, or **No reply** once it is due. To cancel several reminders at once,
+select the messages in **Follow up**, right-click and choose **Remove from
+Follow up**. The emails stay in their folders.
 
 ## How a reply is recognised
 
