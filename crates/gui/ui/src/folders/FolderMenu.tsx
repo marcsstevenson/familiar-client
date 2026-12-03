@@ -10,6 +10,35 @@ export const FOLDER_COLOURS = ["red", "orange", "yellow", "green", "teal", "blue
 
 type Mode = "menu" | "rename" | "delete";
 
+export function MarkAllReadItem(props: { folders: FolderRow[]; label: string; onClose: () => void; onChanged: () => void }) {
+  async function markAllRead() {
+    // Keep the targets after the menu closes, including each account's localised Inbox path.
+    const folders = props.folders.map(({ id, path, account }) => ({ id, path, account }));
+    const label = props.label;
+    props.onClose();
+    try {
+      for (const folder of folders) {
+        let after: string | undefined;
+        do {
+          const page = await run("mail.list", { folder: folder.path, account: folder.account, unread: true, limit: 500, after });
+          if (page.folders.length !== 1 || page.folders[0]?.folder_id !== folder.id) {
+            throw new Error("The folder changed. Open its menu again to mark it as read.");
+          }
+          const messages = page.messages.map((m) => m.id);
+          if (messages.length) await run("mail.read", { messages });
+          after = page.next ?? undefined;
+        } while (after);
+      }
+      notify(`Marked all messages in ${label} as read`);
+    } catch (e) {
+      notify(isCommandError(e) ? e.message : String(e), true);
+    } finally {
+      props.onChanged();
+    }
+  }
+  return <button role="menuitem" disabled={!props.folders.some((f) => f.unread > 0)} onClick={markAllRead}>Mark all as read</button>;
+}
+
 export function FolderMenu(props: { folder: FolderRow; x: number; y: number; onClose: () => void; onChanged: () => void }) {
   // A copy: the menu closes (and its props go stale) before a command runs.
   const folder = { ...props.folder };
@@ -44,19 +73,6 @@ export function FolderMenu(props: { folder: FolderRow; x: number; y: number; onC
     act(folder.pinned ? `Unpinned ${folder.name}` : `Pinned ${folder.name}`, () =>
       run(folder.pinned ? "folder.unpin" : "folder.pin", target()),
     );
-  const markAllRead = () =>
-    act(`Marked all messages in ${folder.name} as read`, async () => {
-      let after: string | undefined;
-      do {
-        const page = await run("mail.list", { ...target(), unread: true, limit: 500, after });
-        if (page.folders.length !== 1 || page.folders[0]?.folder_id !== folder.id) {
-          throw new Error("The folder changed. Open its menu again to mark it as read.");
-        }
-        const messages = page.messages.map((m) => m.id);
-        if (messages.length) await run("mail.read", { messages });
-        after = page.next ?? undefined;
-      } while (after);
-    });
   const colour = (c: string | null) =>
     act(c ? `${folder.name} is ${c}` : `${folder.name} has no colour`, () =>
       run("folder.color", { ...target(), color: c ?? "none" }),
@@ -105,7 +121,7 @@ export function FolderMenu(props: { folder: FolderRow; x: number; y: number; onC
           <button role="menuitem" onClick={togglePin}>
             {folder.pinned ? "Unpin" : "Pin below All inboxes"}
           </button>
-          <button role="menuitem" disabled={folder.unread === 0} onClick={markAllRead}>Mark all as read</button>
+          <MarkAllReadItem folders={[folder]} label={folder.name} onClose={props.onClose} onChanged={props.onChanged} />
           <div class="folder-menu-colours" role="group" aria-label="Colour">
             <For each={FOLDER_COLOURS}>
               {(c) => (
