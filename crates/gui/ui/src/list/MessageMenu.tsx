@@ -5,7 +5,7 @@ import { For, Show, createSignal, onMount } from "solid-js";
 import { isCommandError, run } from "../api";
 import { keyFor } from "../actions/registry";
 import { mouseTip } from "../onboarding/getStarted";
-import { countLabel, deleteMessages, deletesForGood, notify, removeFromList, setMovePicker, setSpamDialog, spamSettings } from "../state";
+import { countLabel, deleteMessages, deletesForGood, followUpView, notify, removeFromList, searchQuery, setMovePicker, setSpamDialog, spamSettings } from "../state";
 import { type Row, refreshViews } from "./api";
 import { snoozeChoices, snoozeLabel } from "./format";
 
@@ -50,6 +50,14 @@ export function MessageMenu(props: {
   function leave(label: string, job: () => Promise<unknown>) {
     props.onClose();
     void removeFromList(ids, counted(label), job);
+  }
+
+  const inFollowUp = () => followUpView() && searchQuery() === null;
+
+  function removeFollowUp() {
+    const cancel = () => run("followup.cancel", { messages: ids });
+    if (inFollowUp()) leave("Removed from Follow up", cancel);
+    else void act("Removed from Follow up", () => cancel().then(refreshViews));
   }
 
   // The snooze choices open in place of the menu's lower part.
@@ -136,25 +144,19 @@ export function MessageMenu(props: {
             Clear flag
           </button>
         </Show>
-        <Show
-          when={!multi}
-        >
-        <Show
-          when={row.follow_up_due !== null}
-          fallback={
-            <button
-              role="menuitem"
-              title="If nobody else writes in this conversation within 3 days, it shows in Follow up"
-              onClick={() => act("Reminder set for 3 days", () => run("followup.add", { messages: ids, days: 3 }).then(refreshViews))}
-            >
-              Remind me if no reply
-            </button>
-          }
-        >
-          <button role="menuitem" onClick={() => act("Reminder cancelled", () => run("followup.cancel", { messages: ids }).then(refreshViews))}>
-            Cancel reminder
+        <Show when={!multi && row.follow_up_due === null}>
+          <button
+            role="menuitem"
+            title="If nobody else writes in this conversation within 3 days, it shows in Follow up"
+            onClick={() => act("Reminder set for 3 days", () => run("followup.add", { messages: ids, days: 3 }).then(refreshViews))}
+          >
+            Remind me if no reply
           </button>
         </Show>
+        <Show when={multi ? inFollowUp() : row.follow_up_due !== null}>
+          <button role="menuitem" onClick={removeFollowUp}>
+            Remove from Follow up
+          </button>
         </Show>
         <button
           role="menuitem"
