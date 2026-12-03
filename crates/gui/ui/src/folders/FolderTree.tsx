@@ -6,7 +6,8 @@ import { createStore, reconcile } from "solid-js/store";
 import { type CommandError, isCommandError, run, setUnreadBadge } from "../api";
 import type { FolderRow } from "../../../../../bindings/commands";
 import { onStoreChanged } from "../list/api";
-import { FolderMenu } from "./FolderMenu";
+import { ContextMenu } from "../ContextMenu";
+import { FolderMenu, MarkAllReadItem } from "./FolderMenu";
 import { providerTitle } from "./providers";
 import { countLabel, dragged, followUpView, notify, removeFromList, searchQuery, selectedFolder, setDeletedFolderShown, setDragged, setFollowUpView, setSearchQuery, setSelectedFolder, setSelectedFolderName, setSelectedMessage } from "../state";
 
@@ -135,11 +136,8 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
     const bin = f && folders.find((x) => x.account === f.account && x.well_known === "deleteditems");
     setDeletedFolderShown(!!f && !!bin && (f.path === bin.path || f.path.startsWith(`${bin.path}/`)));
   });
-  const inboxUnread = createMemo(() =>
-    folders
-      .filter((f) => f.well_known === "inbox")
-      .reduce((n, f) => n + f.unread, 0),
-  );
+  const inboxes = createMemo(() => folders.filter((f) => f.well_known === "inbox"));
+  const inboxUnread = createMemo(() => inboxes().reduce((n, f) => n + f.unread, 0));
   // A mail overlay on the taskbar button while any inbox has unread mail.
   // Only sent when it flips, not on every count change.
   const anyUnread = createMemo(() => inboxUnread() > 0);
@@ -159,13 +157,13 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
     return new Set([...seen].filter(([, n]) => n > 1).map(([k]) => k));
   });
   // The folder whose context menu is open, and where.
-  const [menu, setMenu] = createSignal<{ folder: FolderRow; x: number; y: number } | null>(null);
-  const openMenu = (f: FolderRow) => (e: MouseEvent) => {
+  const [menu, setMenu] = createSignal<{ folder: FolderRow | null; x: number; y: number } | null>(null);
+  const openMenu = (f: FolderRow | null) => (e: MouseEvent) => {
     e.preventDefault();
     // From the keyboard (menu key, Shift+F10) there is no pointer: open by the row.
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const keyboard = e.clientX === 0 && e.clientY === 0;
-    setMenu({ folder: { ...f }, x: keyboard ? r.left + 24 : e.clientX, y: keyboard ? r.bottom : e.clientY });
+    setMenu({ folder: f, x: keyboard ? r.left + 24 : e.clientX, y: keyboard ? r.bottom : e.clientY });
   };
   const error = () => (isCommandError(data.error) ? (data.error as CommandError).message : null);
 
@@ -178,6 +176,7 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
         depth={0}
         selected={selectedFolder() === null && searchQuery() === null && !followUpView()}
         onSelect={() => choose(null)}
+        onContextMenu={openMenu(null)}
       />
       <Show when={(followups.latest?.followups.length ?? 0) > 0 || followUpView()}>
         <FolderItem
@@ -284,7 +283,15 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
         }}
       </For>
       <Show when={menu()}>
-        {(m) => <FolderMenu folder={m().folder} x={m().x} y={m().y} onClose={() => setMenu(null)} onChanged={() => void refetch()} />}
+        {(m) => (
+          <Show when={m().folder} fallback={
+            <ContextMenu label="All inboxes" point={m()} onClose={() => setMenu(null)}>
+              <MarkAllReadItem folders={inboxes()} label="All inboxes" onClose={() => setMenu(null)} onChanged={saved} />
+            </ContextMenu>
+          }>
+            {(folder) => <FolderMenu folder={folder()} x={m().x} y={m().y} onClose={() => setMenu(null)} onChanged={saved} />}
+          </Show>
+        )}
       </Show>
     </div>
   );

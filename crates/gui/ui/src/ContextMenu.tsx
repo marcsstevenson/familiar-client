@@ -2,12 +2,12 @@ import { onCleanup, onMount, type JSX } from "solid-js";
 
 export type MenuPoint = { x: number; y: number };
 
-export function EventMenu(props: { point: MenuPoint; onClose: () => void; children: JSX.Element }) {
+export function ContextMenu(props: { label: string; point: MenuPoint; onClose: () => void; children: JSX.Element }) {
   let layer!: HTMLDialogElement;
   let menu!: HTMLDivElement;
   onMount(() => {
     layer.showModal();
-    // The available actions can change once the event details arrive.
+    // Reposition when the menu contents change.
     const position = () => {
       menu.style.left = Math.max(0, Math.min(props.point.x, window.innerWidth - menu.offsetWidth)) + "px";
       menu.style.top = Math.max(0, Math.min(props.point.y, window.innerHeight - menu.offsetHeight)) + "px";
@@ -19,11 +19,11 @@ export function EventMenu(props: { point: MenuPoint; onClose: () => void; childr
     onCleanup(() => { observer.disconnect(); window.removeEventListener("resize", position); });
   });
 
-  return <dialog ref={layer} class="event-menu-layer" role="dialog" aria-label="Event actions"
+  return <dialog ref={layer} class="event-menu-layer" role="dialog" aria-label={props.label}
     onCancel={e => { e.preventDefault(); props.onClose(); }}
     onMouseDown={e => { if (e.target === layer) props.onClose(); }}
     onContextMenu={e => { e.preventDefault(); if (e.target === layer) props.onClose(); }}>
-    <div ref={menu} class="folder-menu" role="menu" aria-label="Event actions" onKeyDown={e => {
+    <div ref={menu} class="folder-menu" role="menu" aria-label={props.label} onKeyDown={e => {
       if (e.key === "Tab") { e.preventDefault(); props.onClose(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
