@@ -596,7 +596,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
             Send
           </button>
           <button type="button" disabled={busy() || !!fatal()} onClick={() => setLaterOpen(!laterOpen())} title="Send later: the server sends it at the time you pick, even with this PC off" aria-expanded={laterOpen()}>
-            Later.
+            Later…
           </button>
           <button type="button" disabled={busy() || !!fatal()} onClick={() => void pickFiles().then((f) => addFiles(f))} title="Attach files">
             Attach
