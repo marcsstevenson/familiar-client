@@ -3,7 +3,7 @@ import type { CalCalendarsOutput, CalEvent } from "../../../../../bindings/comma
 import { isCommandError, run } from "../api";
 import { onStoreChanged } from "../list/api";
 import { EventDetails } from "./EventDetails";
-import type { MenuPoint } from "./EventMenu";
+import type { MenuPoint } from "../ContextMenu";
 import type { EventSlot } from "./NewEvent";
 import { AgendaView, MonthView, TimeView } from "./CalendarViews";
 import { MiniMonth } from "./MiniMonth";

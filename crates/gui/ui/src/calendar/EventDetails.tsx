@@ -2,7 +2,7 @@ import { For, Show, createResource, createSignal } from "solid-js";
 import type { CalShowOutput, WriteOutput } from "../../../../../bindings/commands";
 import { isCommandError, run } from "../api";
 import { notify } from "../state";
-import { EventMenu, type MenuPoint } from "./EventMenu";
+import { ContextMenu, type MenuPoint } from "../ContextMenu";
 import { EditEvent } from "./EditEvent";
 import { dateWords } from "./proposals";
 import { nextDate } from "./timeline";
@@ -150,7 +150,7 @@ export function EventDetails(props: {
     </div>
   </dialog>;
 
-  return <Show when={props.menu} fallback={detailsDialog()}>{point => <EventMenu point={point()} onClose={props.onClose}>
+  return <Show when={props.menu} fallback={detailsDialog()}>{point => <ContextMenu label="Event actions" point={point()} onClose={props.onClose}>
     <button role="menuitem" onClick={() => open("view")}>Open event</button>
     <Show when={writable()}>
       <button role="menuitem" onClick={() => open("edit")}>{editLabel()}…</button>
@@ -167,5 +167,5 @@ export function EventDetails(props: {
     <Show when={live()?.from_mail}>{message =>
       <button role="menuitem" onClick={() => { const id = message(); open("view"); openSource(id); }}>Open source email</button>
     }</Show>
-  </EventMenu>}</Show>;
+  </ContextMenu>}</Show>;
 }
