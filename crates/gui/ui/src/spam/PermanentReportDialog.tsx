@@ -17,7 +17,7 @@ export function PermanentReportDialog(props: {
   let dialog!: HTMLDialogElement;
   onMount(() => dialog.showModal());
 
-  return <dialog ref={dialog} class="new-event event-dialog" aria-labelledby="permanent-report-title"
+  return <dialog ref={dialog} role="dialog" class="new-event event-dialog" aria-labelledby="permanent-report-title"
     onCancel={e => { e.preventDefault(); props.onClose(); }}>
     <form class="event-body" onSubmit={e => { e.preventDefault(); props.onConfirm(target(), phishing()); }}>
       <h2 id="permanent-report-title">Always report spam or phishing</h2>
