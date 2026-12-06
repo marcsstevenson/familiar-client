@@ -5,19 +5,44 @@ import { For, Show, createSignal, onCleanup } from "solid-js";
 import { ownSignature } from "./html";
 import { pasteLink } from "../pasteLink";
 
-type Tool = { cmd: string; label: string; text: string; key?: string };
+type Tool = { cmd: string; label: string; text: string; key?: string; hint?: string };
 
 const TOOLS: Tool[] = [
   { cmd: "bold", label: "Bold (Ctrl+B)", text: "B", key: "b" },
   { cmd: "italic", label: "Italic (Ctrl+I)", text: "I", key: "i" },
   { cmd: "underline", label: "Underline (Ctrl+U)", text: "U", key: "u" },
   { cmd: "strikeThrough", label: "Strikethrough", text: "S" },
-  { cmd: "insertUnorderedList", label: "Bulleted list", text: "•" },
-  { cmd: "insertOrderedList", label: "Numbered list", text: "1." },
+  { cmd: "insertUnorderedList", label: "Bulleted list", text: "•", hint: "Type * then Space" },
+  { cmd: "insertOrderedList", label: "Numbered list", text: "1.", hint: "Type 1 or 1. then Space" },
   { cmd: "outdent", label: "Decrease indent", text: "⇤" },
   { cmd: "indent", label: "Increase indent", text: "⇥" },
   { cmd: "removeFormat", label: "Clear formatting", text: "T̸" },
 ];
+
+/** Replace a freshly typed marker in one edit, so Undo restores the literal text and space. */
+function startTypedList(event: InputEvent, editor: HTMLElement) {
+  if (event.inputType !== "insertText" || event.data !== " " || event.isComposing) return;
+  const sel = window.getSelection();
+  const node = sel?.anchorNode;
+  if (!sel?.isCollapsed || !(node instanceof Text) || !editor.contains(node)) return;
+  const offset = sel.anchorOffset;
+  if (offset !== node.length || !/^(?:\*|1\.?)[ \u00a0]$/.test(node.data)) return;
+  if (node.parentElement?.closest("li, pre, code")) return;
+
+  // A marker can also be in an inline span after text or an image. Check the
+  // browser's paragraph boundaries, including lines separated by <br>.
+  sel.modify("extend", "forward", "paragraphboundary");
+  const atEnd = sel.isCollapsed;
+  sel.collapse(node, offset);
+  if (!atEnd) return;
+  sel.modify("extend", "backward", "paragraphboundary");
+  const range = sel.getRangeAt(0);
+  if (range.startContainer === node && range.startOffset === 0) {
+    const list = node.data.startsWith("*") ? "ul" : "ol";
+    if (document.execCommand("insertHTML", false, `<${list}><li><br></li></${list}>`)) return true;
+  }
+  sel.collapse(node, offset);
+}
 
 export function RichEditor(props: {
   ref: (el: HTMLDivElement) => void;
@@ -27,6 +52,7 @@ export function RichEditor(props: {
   disabled?: boolean;
 }) {
   let el!: HTMLDivElement;
+  let justStartedList = false;
   let saved: Range | null = null;
   const [linking, setLinking] = createSignal(false);
   const [href, setHref] = createSignal("https://");
@@ -120,7 +146,7 @@ export function RichEditor(props: {
       }}>
         <For each={TOOLS}>
           {(t) => (
-            <button type="button" class={`tool tool-${t.cmd}`} title={t.label} aria-label={t.label} disabled={props.disabled} onClick={() => exec(t.cmd)}>
+            <button type="button" class={`tool tool-${t.cmd}`} title={t.hint ? `${t.label} (${t.hint})` : t.label} aria-label={t.label} disabled={props.disabled} onClick={() => exec(t.cmd)}>
               {t.text}
             </button>
           )}
@@ -163,7 +189,11 @@ export function RichEditor(props: {
         aria-multiline="true"
         aria-label="Message body"
         spellcheck={true}
-        onInput={() => {
+        onInput={(e) => {
+          // Undo selects the text that insertHTML replaced. Leave the caret
+          // after the space so typing can continue with a literal "1. " or "* ".
+          if (justStartedList && e.inputType === "historyUndo") window.getSelection()?.collapseToEnd();
+          justStartedList = startTypedList(e, el) === true;
           place();
           props.onInput();
         }}
@@ -173,6 +203,20 @@ export function RichEditor(props: {
         }}
         onMouseDown={(e) => pick(e.target instanceof HTMLImageElement ? e.target : null)}
         onKeyDown={(e) => {
+          if (props.disabled || e.isComposing || e.altKey) return;
+          if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.code === "Digit7" || e.code === "Digit8")) {
+            e.preventDefault();
+            exec(e.code === "Digit7" ? "insertOrderedList" : "insertUnorderedList");
+            return;
+          }
+          if (e.key === "Tab" && !e.ctrlKey && !e.metaKey) {
+            const sel = window.getSelection();
+            const inItem = (n: Node | null) => el.contains(n) && (n instanceof Element ? n : n?.parentElement)?.closest("li");
+            if (sel && inItem(sel.anchorNode) && inItem(sel.focusNode)) {
+              e.preventDefault();
+              exec(e.shiftKey ? "outdent" : "indent");
+            }
+          }
           if (e.key === "Escape" && picked()) setPicked(null);
           if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
             e.preventDefault();
