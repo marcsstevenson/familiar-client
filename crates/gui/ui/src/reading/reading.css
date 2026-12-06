@@ -156,6 +156,72 @@
 .message-frame.dark {
   background: #121212;
 }
+.conversation {
+  flex: 0 1 auto;
+  max-height: 40%;
+  overflow: auto;
+  border-top: 1px solid var(--border);
+  background: var(--bg-sidebar);
+  font-size: var(--text-sm);
+}
+.conversation:has([aria-expanded="true"].conversation-row) {
+  max-height: 60%;
+}
+.conversation header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-5);
+}
+.conversation header span, .conversation time, .conversation-folder, .conversation-preview {
+  color: var(--text-muted);
+}
+.conversation ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.conversation .conversation-row {
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px var(--space-3);
+  padding: var(--space-2) var(--space-5);
+  text-align: start;
+  color: var(--text);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+}
+.conversation .conversation-row:focus-visible { outline-offset: -2px; }
+.conversation-row strong, .conversation-folder, .conversation-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.conversation-row strong { max-width: 18ch; }
+.conversation-preview { grid-column: 1 / -1; }
+.conversation li:last-child .conversation-preview {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+.conversation button.conversation-row strong::before {
+  content: "▸ ";
+  color: var(--accent);
+}
+.conversation button.conversation-row[aria-expanded="true"] strong::before { content: "▾ "; }
+.conversation-body {
+  padding: var(--space-3) var(--space-5);
+  background: var(--bg);
+}
+.conversation-text {
+  margin-bottom: var(--space-3);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .reading-wait {
   flex: 1;
   display: grid;
