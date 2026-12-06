@@ -17,6 +17,7 @@ import { gradeLevel, gradeWords } from "../spam/SpamDialog";
 import { resolvedTheme } from "../theme";
 import { Attachments } from "./Attachments";
 import { CopyButton } from "./CopyButton";
+import { Conversation } from "./Conversation";
 import { type MailFetchOutput, type ReadView, type SpamStatus, spamStatus, errorText, openLink, openMessage, trustSender } from "./api";
 import { mismatch } from "./links";
 import { type HoverLink, MessageFrame } from "./MessageFrame";
@@ -329,6 +330,7 @@ export function ReadingPane(props: { standalone?: boolean }) {
                   onQuote={(index, action) => openCompose({ kind: "quoted", message: m().id, index, action })
                     .catch((e) => setStatus(`Couldn't open the draft: ${errorText(e)}`))} />}
               </Show>
+              <Conversation message={m().id} />
               <Show when={hover() ?? status()}>
                 <div class="reading-status" role="status">
                   <Show when={hover()} fallback={status()}>
