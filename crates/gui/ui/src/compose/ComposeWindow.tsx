@@ -58,6 +58,8 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   const [mode, setMode] = createSignal<"rich" | "plain">("rich");
   const [plain, setPlain] = createSignal("");
   const [sig, setSig] = createSignal<SigChoice>(props.spec.kind === "new" ? "new" : "reply");
+  // A reopened draft may still contain a signature removed from account settings.
+  const [savedSignature, setSavedSignature] = createSignal<string | null>(null);
   const [attachments, setAttachments] = createSignal<Attachment[]>([]);
   const [draftId, setDraftId] = createSignal<number | null>(null);
   const [status, setStatus] = createSignal("");
@@ -98,9 +100,11 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     settings().identities.find((i) => i.key.toLowerCase() === key?.toLowerCase());
   const sigHtml = (choice = sig(), key = account()): string | null => {
     const id = identity(key);
-    if (!id || choice === "none") return null;
-    return (choice === "new" ? id.signature_new : id.signature_reply) ?? null;
+    if (choice === "none") return null;
+    return (choice === "new" ? id?.signature_new : id?.signature_reply) ||
+      (choice === sig() && key === account() ? savedSignature() : null);
   };
+  const selectedSignature = () => sigHtml() ? sig() : "none";
   const sigText = (choice = sig(), key = account()) => {
     const h = sigHtml(choice, key);
     return h ? htmlToText(h) : null;
@@ -287,6 +291,9 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
         setIsResponse(true);
         await openDraft(id, true, spec.message);
       }
+      if ((copy || spec.kind === "draft") && mode() === "rich" && sig() !== "none" && !sigHtml()) {
+        setSavedSignature(ownSignature(editor!)?.innerHTML ?? null);
+      }
       setLoading(false);
       placeCaret();
     } catch (e) {
@@ -331,6 +338,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     const before = account();
     if (key === before) return;
     const oldSig = sigText(sig(), before);
+    setSavedSignature(null);
     setAccount(key);
     setFrom(null);
     applySignature(oldSig);
@@ -357,7 +365,9 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   }
 
   function chooseSignature(choice: SigChoice) {
+    if (choice === selectedSignature() || (choice !== "none" && !sigHtml(choice))) return;
     const oldText = sigText();
+    setSavedSignature(null);
     setSig(choice);
     applySignature(oldText);
     touch("body");
@@ -623,9 +633,9 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
           </label>
           <label class="compose-select">
             <span>Signature</span>
-            <select value={sig()} disabled={busy()} onChange={(e) => chooseSignature(e.currentTarget.value as SigChoice)}>
-              <option value="new" disabled={!identity()?.signature_new}>New message</option>
-              <option value="reply" disabled={!identity()?.signature_reply}>Reply</option>
+            <select value={selectedSignature()} disabled={busy() || !(sigHtml("new") || sigHtml("reply"))} onChange={(e) => chooseSignature(e.currentTarget.value as SigChoice)}>
+              <option value="new" disabled={!sigHtml("new")}>New message</option>
+              <option value="reply" disabled={!sigHtml("reply")}>Reply</option>
               <option value="none">None</option>
             </select>
           </label>
