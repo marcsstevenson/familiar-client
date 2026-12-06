@@ -415,8 +415,12 @@ impl GmailSync {
                         continue;
                     }
                 }
-                let id = tx.upsert_message(&to_new_message(m, acc, folder))?;
+                let row = to_new_message(m, acc, folder);
+                let id = tx.upsert_message(&row)?;
                 tx.set_message_folders(id, &label_folders(&m.label_ids, &folders))?;
+                if primary == "SPAM" {
+                    familiar_core::junk::apply_rule(tx, acc, id, &row.from.addr)?;
+                }
                 n += 1;
             }
             Ok(())

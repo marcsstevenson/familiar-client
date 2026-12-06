@@ -77,6 +77,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "event attachment presence",
         sql: include_str!("../migrations/0011_event_attachments.sql"),
     },
+    Migration {
+        version: 12,
+        name: "permanent junk reports",
+        sql: include_str!("../migrations/0012_junk_report_rules.sql"),
+    },
 ];
 
 /// The schema version this build reads and writes.
@@ -142,7 +147,7 @@ mod tests {
         let mut c = mem();
         assert_eq!(
             migrate(&mut c, MIGRATIONS).unwrap(),
-            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+            vec![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
         );
         assert_eq!(version(&c).unwrap(), SCHEMA_VERSION);
         assert_eq!(
@@ -159,6 +164,7 @@ mod tests {
                 "events",
                 "folder_threads",
                 "folders",
+                "junk_report_rules",
                 "message_folders",
                 "messages",
                 "ops",

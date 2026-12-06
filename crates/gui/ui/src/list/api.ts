@@ -19,6 +19,7 @@ export type Row = {
   id: number;
   account: string;
   from: string;
+  from_addr: string;
   subject: string;
   preview: string;
   /** Unix seconds. */

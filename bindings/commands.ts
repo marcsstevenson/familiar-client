@@ -1491,6 +1491,8 @@ export type MailReportInput = {
   not_junk?: boolean;
   /** Report them as phishing (a scam) instead of junk. */
   phishing?: boolean;
+  /** Also report future Junk mail from this address or @domain on this account. */
+  remember?: string | null;
   /** Wait until the server has the report (needs famd). */
   wait?: boolean;
   /** Seconds --wait waits at most (default 60). */

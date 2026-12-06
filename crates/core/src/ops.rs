@@ -329,6 +329,9 @@ pub enum WriteRequest {
         messages: Vec<i64>,
         /// What they are reported as.
         report: Report,
+        /// Exact sender or @domain confirmed for future Junk mail.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remember: Option<String>,
     },
     /// Move messages to Deleted Items, or delete them for good with
     /// `permanent` (only for messages already in Deleted Items).
@@ -980,6 +983,7 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
         WriteRequest::Report {
             messages: ids,
             report,
+            ..
         } => {
             for m in messages(ids)? {
                 let key = key_of(m.account);
@@ -2205,6 +2209,28 @@ pub fn submit(
     }
     if !params.dry_run {
         snooze_effects(tx, &params.request)?;
+    }
+    if let WriteRequest::Report {
+        messages,
+        report,
+        remember: Some(target),
+    } = &params.request
+    {
+        if crate::agent::is_agent(&params.source) {
+            return Err(CommandError::usage("permanent reports require a user"));
+        }
+        let [id] = messages.as_slice() else {
+            return Err(CommandError::usage("choose a single sender to remember"));
+        };
+        let m = tx
+            .message(MessageId(*id))
+            .map_err(store_err)?
+            .ok_or_else(|| CommandError::usage("message no longer exists"))?;
+        crate::junk::validate_target(&m.from.addr, target, *report)?;
+        if !params.dry_run {
+            tx.save_junk_rule(m.account, target, *report == Report::Phishing)
+                .map_err(store_err)?;
+        }
     }
     let mut ops = Vec::with_capacity(planned.len());
     let mut last_item: Option<i64> = None;
