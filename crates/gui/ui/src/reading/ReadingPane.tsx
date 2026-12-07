@@ -1,356 +1,221 @@
 // The reading pane (WP 3.3): opens whatever message `selectedMessage()` names.
 //
-// The header shows straight from the store; when the body isn't on this
-// device the pane asks again without `local`, which downloads it through
-// famd. Bodies arrive sanitised from Rust (crates/gui/src/reading) and are
-// shown in a frame where nothing can run. Remote images stay blocked unless
-// allowed for this message or always for the sender. Opening a message
-// marks it read.
-import { For, Show, createEffect, createResource, createSignal, on, onCleanup } from "solid-js";
-import { onStoreChanged } from "../list/api";
-import { dateWords } from "../calendar/proposals";
+// A message on its own fills the pane. A message in a conversation shows the
+// whole conversation as a stack of cards, oldest first, as Outlook does: each
+// card has its own sender, recipients, date and reply actions, and the
+// earlier messages quoted under a reply are hidden behind "…". Messages in
+// other folders (your own replies in Sent Items) are part of the stack.
+import { For, Show, createEffect, createResource, createSignal, on, onCleanup, onMount } from "solid-js";
 import { run } from "../api";
 import { keyFor } from "../actions/registry";
 import { openCompose } from "../compose/spec";
-import { type SpamResult, multiPicked, selectedMessage, setReadingFrom, setSpamDialog, spamDialog, spamSettings } from "../state";
-import { gradeLevel, gradeWords } from "../spam/SpamDialog";
-import { resolvedTheme } from "../theme";
-import { Attachments } from "./Attachments";
+import { onStoreChanged } from "../list/api";
+import { multiPicked, selectedMessage, setReadingFrom } from "../state";
+import type { ThreadMessage } from "../../../../../bindings/commands";
 import { CopyButton } from "./CopyButton";
-import { Conversation } from "./Conversation";
-import { type MailFetchOutput, type ReadView, type SpamStatus, spamStatus, errorText, openLink, openMessage, trustSender } from "./api";
+import { errorText } from "./api";
 import { mismatch } from "./links";
-import { type HoverLink, MessageFrame } from "./MessageFrame";
+import { MessageCard } from "./MessageCard";
+import type { HoverLink } from "./MessageFrame";
 import { PickedSummary } from "./PickedSummary";
-import { ReplyBar } from "./ReplyBar";
+import { replyIcon } from "./replyIcon";
 import "./reading.css";
 
-type Addr = MailFetchOutput["from"];
+/** Conversations up to this long open every message; longer ones open the
+ * selected, newest and unread messages and fold the rest to one line each. */
+const OPEN_ALL = 5;
 
-const who = (a: Addr) => (a.name ? `${a.name} <${a.addr}>` : a.addr);
-
-function when(rfc3339: string): string {
-  const d = new Date(rfc3339);
-  return Number.isNaN(d.getTime())
-    ? rfc3339
-    : d.toLocaleString(undefined, { dateStyle: "full", timeStyle: "short" });
-}
+const shortWhen = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export function ReadingPane(props: { standalone?: boolean }) {
-  const [view, setView] = createSignal<ReadView | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
-  const [loading, setLoading] = createSignal(false);
   const [hover, setHover] = createSignal<HoverLink>(null);
   const [status, setStatus] = createSignal<string | null>(null);
-  const [links, { refetch: refreshLinks }] = createResource(selectedMessage, async message => ({
-    message, events: await run("mail.events", { message }),
-  }));
-  const stopLinks = onStoreChanged(() => { if (selectedMessage() !== null) void refreshLinks(); });
-  onCleanup(() => void stopLinks.then(stop => stop()));
-  // In the dark theme, messages show dark unless switched to light, one at a time.
-  const [light, setLight] = createSignal(false);
-  const dark = () => resolvedTheme() === "dark" && !light();
-  let pane!: HTMLElement;
-  // Answers for a message no longer selected are dropped.
-  let generation = 0;
-  let openedAt = 0;
-
-  const load = async (id: number, showImages: boolean) => {
-    const g = ++generation;
-    setError(null);
-    setStatus(null);
-    try {
-      let v = await openMessage(id, true, showImages);
-      if (g !== generation) return;
-      setView(v);
-      setReadingFrom(v.message.from.addr);
-      // Opening a message reads it, as in Outlook.
-      if (!v.message.is_read) {
-        run("mail.read", { messages: [id] }).catch((e) =>
-          setStatus(`Couldn't mark it read: ${errorText(e)}`),
-        );
-      }
-      if (v.html === null || v.inline_pending) {
-        setLoading(true);
-        v = await openMessage(id, false, showImages);
-        if (g !== generation) return;
-        setView(v);
-      }
-    } catch (e) {
-      if (g === generation) setError(errorText(e));
-    } finally {
-      if (g === generation) setLoading(false);
-    }
-  };
-
-  createEffect(
-    on(selectedMessage, (id) => {
-      setView(null);
-      setHover(null);
-      setLight(false);
-      setReadingFrom("");
-      if (id === null) {
-        generation++;
-        return;
-      }
-      openedAt = performance.now();
-      void load(id, false);
-    }),
-  );
-
-  // Returning from the compose window should show the saved subject and body.
-  const refreshDraft = () => {
-    const m = view()?.message;
-    if (m?.is_draft && m.id === selectedMessage()) void load(m.id, false);
-  };
-  window.addEventListener("focus", refreshDraft);
-  onCleanup(() => window.removeEventListener("focus", refreshDraft));
-
-  const showImages = () => {
-    const id = selectedMessage();
-    if (id !== null) void load(id, true);
-  };
-
-  const setTrusted = async (addr: string, trusted: boolean) => {
-    try {
-      await trustSender(addr, trusted);
-      const id = selectedMessage();
-      if (id !== null) void load(id, false);
-    } catch (e) {
-      setStatus(`Couldn't save: ${errorText(e)}`);
-    }
-  };
-
-  const open = (href: string) => {
-    openLink(href).catch((e) => setStatus(`Couldn't open the link: ${errorText(e)}`));
-  };
-
-  const [headerActive, setHeaderActive] = createSignal(false);
-  const [check, setCheck] = createSignal<SpamStatus | { state: "unavailable"; reason: string }>();
-  const [reloadCheck, setReloadCheck] = createSignal(0);
-  // Refresh on open, hover, keyboard focus and closing the check dialog.
-  // While the header is visible, follow attempts made in any window or by famd.
-  const checkId = () => {
-    const m = view()?.message;
-    return m && spamSettings.accounts.includes(m.account) ? m.id : null;
-  };
-  createEffect(on(checkId, () => setCheck(undefined)));
-  createEffect(() => {
-    reloadCheck();
-    const id = checkId();
-    const visible = headerActive();
-    const dialog = spamDialog();
-    if (id === null || dialog) return;
-    let active = true;
-    let timer: number;
-    const refresh = async () => {
-      try {
-        const latest = await spamStatus(id);
-        if (!active) return;
-        setCheck(latest);
-        if (visible || latest.state === "running" || latest.state === "pending") {
-          timer = window.setTimeout(refresh, visible || latest.state === "running" ? 3000 : 15000);
-        }
-      } catch (e) {
-        if (active) setCheck({ state: "unavailable", reason: errorText(e) });
-      }
-    };
-    void refresh();
-    onCleanup(() => { active = false; window.clearTimeout(timer); });
+  const [thread, { refetch }] = createResource(selectedMessage, async message => {
+    const result = await run("mail.thread", { message });
+    const current = (m: ThreadMessage) => m.id === message || m.copies.includes(message);
+    // Deleted and junk messages stay out, unless that is the one opened.
+    return { message, messages: result.messages.filter(m => !m.in_trash || current(m)), current };
   });
-  const spam = () => {
-    const latest = check();
-    return latest?.state === "checked" ? latest.result : latest && "previous" in latest ? latest.previous : null;
+  const stop = onStoreChanged(() => { if (selectedMessage() !== null) void refetch(); });
+  onCleanup(() => void stop.then(unlisten => unlisten()));
+
+  /** The conversation of the selected message, once known and if it has more than one message. */
+  const conversation = () => {
+    const value = !thread.error && thread();
+    return value && value.message === selectedMessage() && value.messages.length > 1 ? value : null;
   };
-  const checkLabel = () => {
-    const latest = check();
-    switch (latest?.state) {
-      case "unavailable": return `Couldn’t read scam check status. ${latest.reason}`;
-      case "failed": return `Scam check needs a retry. ${latest.reason}`;
-      case "pending": return "Awaiting automatic scam check";
-      case "running": return "Checking for spam or scam…";
-      case "unchecked": return "Scam check hasn’t run";
-      default: return "Loading scam check status…";
+  // The selected message keeps its own ID (and so its card) when the
+  // conversation arrives, even where the conversation lists another copy.
+  const ids = (): number[] => {
+    const selected = selectedMessage();
+    if (selected === null) return [];
+    const c = conversation();
+    return c ? c.messages.map(m => (c.current(m) ? selected : m.id)) : [selected];
+  };
+  const header = (id: number) => {
+    const c = conversation();
+    return c?.messages.find(m => m.id === id || (id === c.message && c.current(m)));
+  };
+  const stacked = () => conversation() !== null;
+
+  // Cards opened stay open: reading one marks it read, which must not fold it.
+  const [opened, setOpened] = createSignal<ReadonlySet<number>>(new Set());
+  createEffect(on(selectedMessage, () => {
+    setOpened(new Set<number>());
+    setHover(null);
+    setStatus(null);
+    setReadingFrom("");
+  }));
+  createEffect(() => {
+    const c = conversation();
+    if (!c) return;
+    const all = c.messages.length <= OPEN_ALL;
+    const last = c.messages[c.messages.length - 1];
+    const add = c.messages.filter(m => all || m === last || !m.is_read).map(m => m.id);
+    setOpened(was => (add.every(id => was.has(id)) ? was : new Set([...was, ...add])));
+  });
+  const isOpen = (id: number) => id === selectedMessage() || opened().has(id);
+
+  let pane!: HTMLElement;
+  let scroller: HTMLDivElement | undefined;
+  let stack: HTMLDivElement | undefined;
+  let openedAt = 0;
+  // The selected card stays at the top while the cards above it load and
+  // grow, until they have all settled or the reader scrolls.
+  let pinned = false;
+  let waiting = new Set<number>();
+  let seen = new Set<number>();
+  let release: number | undefined;
+  createEffect(on(selectedMessage, () => {
+    openedAt = performance.now();
+    pinned = true;
+    waiting = new Set();
+    seen = new Set();
+    window.clearTimeout(release);
+    release = window.setTimeout(() => { pinned = false; }, 4000);
+  }));
+  onCleanup(() => window.clearTimeout(release));
+  const pin = () => {
+    if (!pinned || !scroller || !stacked()) return;
+    const card = scroller.querySelector<HTMLElement>("[data-primary]");
+    if (card) scroller.scrollTop = card.offsetTop - 8;
+  };
+  createEffect(() => {
+    // Cards still to settle: the open ones.
+    for (const id of ids()) {
+      if (isOpen(id) && !seen.has(id)) {
+        seen.add(id);
+        waiting.add(id);
+      }
+    }
+    queueMicrotask(pin);
+  });
+  const settled = (id: number, shown: boolean) => {
+    if (id === selectedMessage() && shown) pane.dataset.openMs = (performance.now() - openedAt).toFixed(1);
+    waiting.delete(id);
+    pin();
+    if (waiting.size === 0 && pinned) {
+      window.clearTimeout(release);
+      release = window.setTimeout(() => { pinned = false; }, 400);
     }
   };
-  // The result stands out only when it disagrees with where the message is:
-  // 50% or more outside Junk, or under 50% in Junk. Otherwise it shows only
-  // while the pointer is over the header.
-  const spamStandsOut = (r: SpamResult) => {
-    if (!r.ai) return false;
-    return Math.max(r.ai.spam, r.ai.scam) >= 50 !== (r.folder === "junkemail");
-  };
+  onMount(() => {
+    const resized = new ResizeObserver(pin);
+    createEffect(() => {
+      resized.disconnect();
+      if (stacked() && stack) resized.observe(stack);
+    });
+    onCleanup(() => resized.disconnect());
+  });
 
-  const loaded = () => {
-    pane.dataset.openMs = (performance.now() - openedAt).toFixed(1);
-  };
+  const subject = () => conversation()?.messages[0]?.subject ?? "";
+  const newest = () => ids()[ids().length - 1];
+  const reply = (spec: Parameters<typeof openCompose>[0]) =>
+    void openCompose(spec).catch(e => setStatus(`Couldn't open the draft: ${errorText(e)}`));
 
   return (
     <section class="pane reading" aria-label="Reading pane" ref={pane}>
       <Show
-        when={view()}
+        when={selectedMessage() !== null}
         fallback={
           <div class="pane-empty">
-            <Show when={!error() && selectedMessage() === null} fallback={error() ?? ""}>
-              <Show when={multiPicked()} fallback={<div class="pane-empty-stack">
-                <span class="reading-empty-kea" aria-hidden="true" />
-                <p class="pane-hint">
-                  Select a message. <kbd>{keyFor("next") ?? "j"}</kbd> and <kbd>{keyFor("previous") ?? "k"}</kbd> move
-                  through the list, <kbd>{keyFor("palette") ?? "Ctrl+K"}</kbd> does everything else.
-                </p>
-              </div>}>
-                <PickedSummary />
-              </Show>
+            <Show when={multiPicked()} fallback={<div class="pane-empty-stack">
+              <span class="reading-empty-kea" aria-hidden="true" />
+              <p class="pane-hint">
+                Select a message. <kbd>{keyFor("next") ?? "j"}</kbd> and <kbd>{keyFor("previous") ?? "k"}</kbd> move
+                through the list, <kbd>{keyFor("palette") ?? "Ctrl+K"}</kbd> does everything else.
+              </p>
+            </div>}>
+              <PickedSummary />
             </Show>
           </div>
         }
       >
-        {(v) => {
-          const m = () => v().message;
-          return (
-            <div class="reading-message">
-              <header class="reading-header"
-                onPointerEnter={() => setHeaderActive(true)}
-                onPointerLeave={e => setHeaderActive(e.currentTarget.contains(document.activeElement))}
-                onFocusIn={() => setHeaderActive(true)}
-                onFocusOut={e => setHeaderActive(e.currentTarget.matches(":hover") || e.currentTarget.contains(e.relatedTarget as Node | null))}>
-                <div class="reading-title">
-                  <h1 class="reading-subject reading-copyable">
-                    {m().subject || "(no subject)"}
-                    <Show when={m().subject}>
-                      <CopyButton text={() => m().subject} label="Copy subject" />
-                    </Show>
-                  </h1>
-                  <ReplyBar message={m()} standalone={props.standalone} />
-                  <Show when={resolvedTheme() === "dark" && v().html}>
-                    <button
-                      class="reading-mode"
-                      aria-pressed={light()}
-                      title={light() ? "Show this message dark" : "Show this message light"}
-                      aria-label={light() ? "Show this message dark" : "Show this message light"}
-                      onClick={() => setLight(!light())}
-                    >
-                      {light() ? "☾" : "☀"}
-                    </button>
-                  </Show>
-                </div>
-                <div class="reading-from reading-copyable">
-                  {who(m().from)}
-                  <Show when={m().from.addr}>
-                    <CopyButton text={() => m().from.addr} label="Copy sender address" />
-                  </Show>
-                </div>
-                <div class="reading-meta">
-                  <Show when={m().to.length > 0}>
-                    <span class="reading-copyable">
-                      To: <For each={m().to}>{(a, i) => <>{i() > 0 ? ", " : ""}{who(a)}</>}</For>
-                      <CopyButton
-                        text={() => m().to.map((a) => a.addr).join(", ")}
-                        label={m().to.length > 1 ? "Copy recipient addresses" : "Copy recipient address"}
-                      />
-                    </span>
-                  </Show>
-                  <Show when={m().cc.length > 0}>
-                    <span>
-                      Cc: <For each={m().cc}>{(a, i) => <>{i() > 0 ? ", " : ""}{who(a)}</>}</For>
-                    </span>
-                  </Show>
-                  <span class="muted">{when(m().received_at)}</span>
-                  <span class="muted">{m().account} / {m().folder}</span>
-                </div>
-                <Show when={!links.error && links()?.message === m().id && links()?.events.length}>
-                  <div class="reading-events"><span>Calendar</span><For each={links()?.events}>{event =>
-                    <button onClick={() => void run("ui.event", { event: event.id }).catch(err => setStatus(errorText(err)))}>
-                      {event.subject || "(No subject)"} · {dateWords(event.start.slice(0, 10))}{event.start.length > 10 && " · " + event.start.slice(11, 16)}
-                    </button>}</For></div>
+        <div class="reading-thread" classList={{ stacked: stacked() }} ref={scroller}
+          onWheel={() => { pinned = false; }} onPointerDown={() => { pinned = false; }} onKeyDown={() => { pinned = false; }}>
+          <div class="reading-stack" ref={stack}>
+            <Show when={stacked()}>
+              <h1 class="reading-subject reading-copyable">
+                {subject() || "(no subject)"}
+                <Show when={subject()}>
+                  <CopyButton text={subject} label="Copy subject" />
                 </Show>
-                {/* Shown only while the pointer is over the header (or it has
-                    focus), so it takes no room otherwise. */}
-                <Show when={spam() && !spamStandsOut(spam()!) ? spam() : null}>
-                  {(r) => (
-                    <div class="reading-trusted" role="note">
-                      <span class={`reading-spam spam-${gradeLevel(r())}`}>Checked: {gradeWords(r())}</span>
-                      <button onClick={() => setSpamDialog({ message: m().id, saved: r() })}>Details</button>
-                    </div>
-                  )}
-                </Show>
-                <Show when={checkId() !== null && check()?.state !== "checked"}>
-                  <div class="reading-trusted" role="note">
-                    <span>{checkLabel()}</span>
-                    <Show when={check() && check()?.state !== "running"}>
-                      <button onClick={() => check()?.state === "unavailable" ? setReloadCheck(n => n + 1) : setSpamDialog({ message: m().id })}>
-                        {check()?.state === "unavailable" ? "Refresh status" : check()?.state === "failed" ? "Retry" : "Check now"}
-                      </button>
-                    </Show>
-                  </div>
-                </Show>
-                <Show when={v().sender_trusted}>
-                  <div class="reading-trusted" role="note">
-                    <span>Images from {m().from.addr} are always shown.</span>
-                    <button onClick={() => setTrusted(m().from.addr, false)}>Stop</button>
-                  </div>
-                </Show>
-              </header>
-              <Show when={v().blocked_images > 0 && !v().images_shown}>
-                <div class="reading-banner" role="note">
-                  <span>
-                    {v().blocked_images === 1
-                      ? "1 remote image was blocked to protect your privacy."
-                      : `${v().blocked_images} remote images were blocked to protect your privacy.`}
-                  </span>
-                  <button onClick={showImages}>Show images</button>
-                  <Show when={m().from.addr}>
-                    <button onClick={() => setTrusted(m().from.addr, true)}>
-                      Always show from {m().from.addr}
-                    </button>
-                  </Show>
-                </div>
-              </Show>
-              <Show when={spam() && spamStandsOut(spam()!) ? spam() : null}>
-                {(r) => (
-                  <div class="reading-banner" role="note">
-                    <span class={`reading-spam spam-${gradeLevel(r())}`}>Checked: {gradeWords(r())}</span>
-                    <button onClick={() => setSpamDialog({ message: m().id, saved: r() })}>Details</button>
-                  </div>
-                )}
-              </Show>
-              <Show when={m().has_attachments}>
-                <Attachments message={m().id} onStatus={setStatus} />
-              </Show>
-              <Show when={error()}>
-                <div class="reading-banner warn" role="alert">{error()}</div>
-              </Show>
+                <span class="reading-count">{ids().length} messages</span>
+              </h1>
+            </Show>
+            <For each={ids()}>{id => (
               <Show
-                when={v().html}
-                fallback={
-                  <div class="reading-wait">{loading() ? "Downloading the message…" : "The body isn't on this device."}</div>
-                }
+                when={isOpen(id)}
+                fallback={<Show when={header(id)}>{m => (
+                  <button class="reading-folded" title="Show this message"
+                    onClick={() => { pinned = false; setOpened(was => new Set([...was, id])); }}>
+                    <strong>{m().from_me ? "You" : m().from.name || m().from.addr}</strong>
+                    <span class="reading-folded-preview">{m().preview}</span>
+                    <time dateTime={m().received_at}>{shortWhen.format(new Date(m().received_at))}</time>
+                  </button>
+                )}</Show>}
               >
-                {(html) => <MessageFrame message={m().id} standalone={props.standalone} html={html()} dark={dark()} onHover={setHover} onOpen={open} onLoad={loaded}
-                  onQuote={(index, action) => openCompose({ kind: "quoted", message: m().id, index, action })
-                    .catch((e) => setStatus(`Couldn't open the draft: ${errorText(e)}`))} />}
-              </Show>
-              <Conversation message={m().id} />
-              <Show when={hover() ?? status()}>
-                <div class="reading-status" role="status">
-                  <Show when={hover()} fallback={status()}>
-                    {(h) => {
-                      const claimed = () => mismatch(h().href, h().text);
-                      return (
-                        <>
-                          <Show when={claimed()}>
-                            <strong class="warn">Not {claimed()}: </strong>
-                          </Show>
-                          {h().href}
-                        </>
-                      );
-                    }}
-                  </Show>
+                <div class="reading-card" data-primary={id === selectedMessage() ? "" : undefined}>
+                  <MessageCard
+                    id={id}
+                    standalone={props.standalone}
+                    stacked={stacked()}
+                    primary={id === selectedMessage()}
+                    showSubject={!stacked()}
+                    collapseQuoted={stacked() && id !== ids()[0] && !/^\s*(fwd?|tr|wg)\s*:/i.test(header(id)?.subject ?? "")}
+                    onHover={setHover}
+                    onStatus={setStatus}
+                    onSettled={shown => settled(id, shown)}
+                  />
                 </div>
               </Show>
-            </div>
-          );
-        }}
+            )}</For>
+            <Show when={stacked() && newest()}>{id => (
+              <div class="reading-reply" role="group" aria-label="Answer the newest message">
+                <button onClick={() => reply({ kind: "reply", message: id() })}>{replyIcon("reply")} Reply</button>
+                <button onClick={() => reply({ kind: "reply", message: id(), all: true })}>{replyIcon("replyAll")} Reply all</button>
+                <button onClick={() => reply({ kind: "forward", message: id() })}>{replyIcon("forward")} Forward</button>
+              </div>
+            )}</Show>
+          </div>
+        </div>
+        <Show when={hover() ?? status()}>
+          <div class="reading-status" role="status">
+            <Show when={hover()} fallback={status()}>
+              {(h) => {
+                const claimed = () => mismatch(h().href, h().text);
+                return (
+                  <>
+                    <Show when={claimed()}>
+                      <strong class="warn">Not {claimed()}: </strong>
+                    </Show>
+                    {h().href}
+                  </>
+                );
+              }}
+            </Show>
+          </div>
+        </Show>
       </Show>
     </section>
   );

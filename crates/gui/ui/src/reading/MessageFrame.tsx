@@ -9,6 +9,7 @@ import { onGlobalKey } from "../actions/registry";
 import { DARK_FIRST_CSS, darken } from "./dark";
 import type { QuoteAction } from "../compose/spec";
 import { addQuotedActions } from "./quotedActions";
+import { collapseQuoted } from "./quotedCollapse";
 import { readSession, writeSession } from "../session";
 
 export type HoverLink = { href: string; text: string } | null;
@@ -23,9 +24,38 @@ export function MessageFrame(props: {
   onQuote: (index: number, action: QuoteAction) => void;
   /** Show it dark (the app is dark and the message isn't switched to light). */
   dark: boolean;
+  /** In a conversation: as tall as the message, so the cards scroll as one. */
+  fit?: boolean;
+  /** In a conversation: hide the quoted earlier messages behind "…". */
+  collapseQuoted?: boolean;
 }) {
   let frame!: HTMLIFrameElement;
   let visibility: ResizeObserver | undefined;
+  let fitted: ResizeObserver | undefined;
+
+  // The body's own height, which (unlike the page's) can also shrink.
+  const fitHeight = () => {
+    const body = frame.contentDocument?.body;
+    const view = frame.contentWindow;
+    if (!body || !view) return;
+    const cs = view.getComputedStyle(body);
+    const root = frame.contentDocument!.documentElement;
+    const bar = root.scrollWidth > root.clientWidth ? 12 : 0;
+    const h = Math.max(body.scrollHeight, body.offsetHeight) + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) + bar;
+    frame.style.height = `${Math.ceil(h)}px`;
+  };
+  const applyFit = () => {
+    fitted?.disconnect();
+    fitted = undefined;
+    const body = frame.contentDocument?.body;
+    if (!props.fit || !body) {
+      frame.style.height = "";
+      return;
+    }
+    fitted = new ResizeObserver(fitHeight);
+    fitted.observe(body);
+    fitHeight();
+  };
 
   const linkOf = (t: EventTarget | null): HTMLAnchorElement | null => {
     let el = t as Element | null;
@@ -44,6 +74,8 @@ export function MessageFrame(props: {
     if (!doc) return;
     if (props.dark) darken(doc);
     addQuotedActions(doc, props.onQuote, props.dark);
+    if (props.collapseQuoted) collapseQuoted(doc);
+    applyFit();
     applyAccent(doc.documentElement, accent(), props.dark);
     const id = props.message;
     const key = props.standalone ? "readerScroll/" + id : "readingScroll";
@@ -105,17 +137,27 @@ export function MessageFrame(props: {
     if (root) applyAccent(root, value, props.dark);
   });
 
+  // The conversation can arrive after the message has loaded.
+  createEffect(() => {
+    const doc = frame.contentDocument;
+    if (props.collapseQuoted && doc?.body?.childNodes.length && doc.readyState === "complete") collapseQuoted(doc);
+  });
+  createEffect(() => {
+    props.fit;
+    applyFit();
+  });
+
   // Switching between dark and light reloads the message, which is local.
   createEffect(() => {
     frame.srcdoc = props.dark ? props.html.replace("</head>", `<style>${DARK_FIRST_CSS}</style></head>`) : props.html;
   });
-  onCleanup(() => { visibility?.disconnect(); props.onHover(null); });
+  onCleanup(() => { visibility?.disconnect(); fitted?.disconnect(); props.onHover(null); });
 
   return (
     <iframe
       ref={frame}
       class="message-frame"
-      classList={{ dark: props.dark }}
+      classList={{ dark: props.dark, fit: props.fit }}
       title="Message body"
       sandbox="allow-same-origin"
       referrerpolicy="no-referrer"
