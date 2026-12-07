@@ -557,6 +557,11 @@ impl WriteTx<'_> {
 
     /// Adds a message, or updates the one with the same account and server
     /// ID. A different folder is a move. Folder counters and threads follow.
+    ///
+    /// An update without a body keeps the stored body, unless the preview
+    /// has changed: then the text has changed too (a draft edited in another
+    /// client, then sent, keeps its server ID), so the stored body is dropped
+    /// and the next body fetch gets the new one.
     pub fn upsert_message(&self, m: &NewMessage) -> Result<MessageId> {
         let thread = self.thread_for(m.account, &m.conversation_id)?;
         let to = serde_json::to_string(&m.to)?;
@@ -575,9 +580,15 @@ impl WriteTx<'_> {
                is_read = excluded.is_read, is_flagged = excluded.is_flagged,
                importance = excluded.importance, has_attachments = excluded.has_attachments,
                preview = excluded.preview,
-               body_hash = coalesce(excluded.body_hash, body_hash),
-               body_is_html = CASE WHEN excluded.body_hash IS NULL THEN body_is_html
-                                   ELSE excluded.body_is_html END
+               body_hash = CASE WHEN excluded.body_hash IS NOT NULL THEN excluded.body_hash
+                                WHEN excluded.preview <> '' AND excluded.preview <> preview THEN NULL
+                                ELSE body_hash END,
+               body_is_html = CASE WHEN excluded.body_hash IS NOT NULL THEN excluded.body_is_html
+                                   WHEN excluded.preview <> '' AND excluded.preview <> preview THEN 0
+                                   ELSE body_is_html END,
+               body_cached_at = CASE WHEN excluded.body_hash IS NULL AND excluded.preview <> ''
+                                          AND excluded.preview <> preview THEN NULL
+                                     ELSE body_cached_at END
              RETURNING id",
         )?;
         let id = s.query_row(
