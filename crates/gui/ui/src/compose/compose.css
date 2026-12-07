@@ -311,6 +311,26 @@ body.chip-drag-active * {
 :root[data-theme="dark"] .editor:not(.plain) :is(img, video) {
   filter: hue-rotate(180deg) invert(1) contrast(1.163);
 }
+/* The filter turns emoji brown, and the opposite filter can't bring back
+   their colours. So emoji.ts draws each emoji again in this layer, outside the
+   filter, and the highlight hides the filtered one. */
+.emoji-layer {
+  display: none;
+}
+:root[data-theme="dark"] .emoji-layer {
+  display: block;
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+}
+.emoji-layer span {
+  position: absolute;
+  white-space: pre;
+  line-height: normal;
+}
+:root[data-theme="dark"] ::highlight(fam-emoji) {
+  color: transparent;
+}
 /* The box and corner handle over a picture being resized. */
 .img-resize {
   position: absolute;

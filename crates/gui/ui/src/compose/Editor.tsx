@@ -1,7 +1,8 @@
 // The body editor: rich text in a contenteditable with a small toolbar, or a
 // plain textarea. Rich editing uses the browser's own editing commands, which
 // WebView2 and WebKit both support.
-import { For, Show, createSignal, onCleanup } from "solid-js";
+import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { emojiLayer } from "./emoji";
 import { ownSignature } from "./html";
 import { pasteLink } from "../pasteLink";
 
@@ -57,6 +58,8 @@ export function RichEditor(props: {
   const [linking, setLinking] = createSignal(false);
   const [href, setHref] = createSignal("https://");
   let wrap!: HTMLDivElement;
+  let emoji!: HTMLDivElement;
+  onMount(() => onCleanup(emojiLayer(el, emoji)));
   // The picture being resized, and where its box sits in the wrap.
   const [picked, setPicked] = createSignal<HTMLImageElement | null>(null);
   const [box, setBox] = createSignal({ left: 0, top: 0, width: 0, height: 0, shown: false, size: "" });
@@ -233,6 +236,7 @@ export function RichEditor(props: {
           }
         }}
       />
+      <div class="emoji-layer" ref={emoji} aria-hidden="true" />
       <Show when={picked() && box().shown && !props.disabled}>
         <div
           class="img-resize"
