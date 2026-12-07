@@ -1561,6 +1561,7 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
                 ),
                 payload: OpPayload::MoveEvent(EventMoveOp {
                     event: e.id.0,
+                    original: master.clone().unwrap_or_else(|| e.data.remote_id.clone()),
                     series: master,
                     to_calendar: to.id.0,
                     transaction_id: tid

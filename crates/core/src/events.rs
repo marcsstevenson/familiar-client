@@ -284,6 +284,9 @@ pub struct EventMoveOp {
     pub series: Option<String>,
     /// Local ID of the calendar it goes to.
     pub to_calendar: i64,
+    /// Server ID of the original (the series master's for a series), kept
+    /// here because the local row takes the copy's ID once it is made.
+    pub original: String,
     /// Sent as Graph's `transactionId`, so a repeated POST makes one copy.
     pub transaction_id: String,
     /// The copy's server ID once made (a series master's, if recurring).

@@ -673,12 +673,8 @@ impl OpRunner {
     /// saved copy ID), deletes the original, then moves the local rows.
     async fn move_event(&self, op: &Op, m: &mut EventMoveOp) -> Result<(), GraphError> {
         let pr = Priority::User;
-        let (row, _) = self.event_row(m.event)?;
         let to = self.calendar(CalendarId(m.to_calendar))?;
-        let original = match &m.series {
-            Some(master) => master.clone(),
-            None => remote_of(&row.data.remote_id)?,
-        };
+        let original = m.original.clone();
         let copy = match m.remote_id.clone() {
             Some(r) => match self.cal.event(&r, pr).await? {
                 Some(g) => g,
@@ -704,12 +700,16 @@ impl OpRunner {
                         "it has attachments, which a move would lose".into(),
                     ));
                 }
-                if raw["cancelledOccurrences"]
-                    .as_array()
-                    .is_some_and(|a| !a.is_empty())
-                {
+                let some = |k: &str| raw[k].as_array().is_some_and(|a| !a.is_empty());
+                if some("cancelledOccurrences") {
                     return Err(refused(
                         "occurrences of this series were deleted, and a copy would bring them back"
+                            .into(),
+                    ));
+                }
+                if some("exceptionOccurrences") {
+                    return Err(refused(
+                        "occurrences of this series were changed on their own, which a copy would lose"
                             .into(),
                     ));
                 }
@@ -742,6 +742,9 @@ impl OpRunner {
         }
         match &m.series {
             Some(master) => {
+                // The new rows first, so a failed refresh leaves the old
+                // ones (and this op's event) for the retry.
+                self.refresh_series(&to, &copy.id, None).await?;
                 let acc = self.account;
                 self.w.write(|tx| {
                     for old in tx.events_of_series(acc, master)? {
@@ -749,9 +752,12 @@ impl OpRunner {
                     }
                     Ok(())
                 })?;
-                self.refresh_series(&to, &copy.id, None).await
+                Ok(())
             }
-            None => self.store_event(&to, row.id, &copy),
+            None => {
+                let (row, _) = self.event_row(m.event)?;
+                self.store_event(&to, row.id, &copy)
+            }
         }
     }
 }

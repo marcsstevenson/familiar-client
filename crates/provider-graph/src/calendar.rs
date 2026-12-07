@@ -386,8 +386,8 @@ impl CalendarApi {
 
     /// One event by ID as JSON, with what a copy of it in another calendar
     /// needs, times in UTC. For a series master (`series`) that includes
-    /// `cancelledOccurrences`, which only comes when asked for. `None` if
-    /// it's gone.
+    /// `cancelledOccurrences` and the IDs of `exceptionOccurrences`, which
+    /// only come when asked for. `None` if it's gone.
     pub async fn event_for_copy(
         &self,
         id: &str,
@@ -397,7 +397,11 @@ impl CalendarApi {
         const SELECT: &str = "subject,body,start,end,isAllDay,location,locations,showAs,\
             sensitivity,importance,categories,isReminderOn,reminderMinutesBeforeStart,\
             recurrence,originalStartTimeZone,attendees,isOrganizer,hasAttachments,type";
-        let extra = if series { ",cancelledOccurrences" } else { "" };
+        let extra = if series {
+            ",cancelledOccurrences,exceptionOccurrences&$expand=exceptionOccurrences($select=id)"
+        } else {
+            ""
+        };
         match self
             .client
             .get(
