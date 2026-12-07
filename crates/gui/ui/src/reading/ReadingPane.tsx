@@ -74,7 +74,17 @@ export function ReadingPane(props: { standalone?: boolean }) {
     const add = c.messages.filter(m => all || m === last || !m.is_read).map(m => m.id);
     setOpened(was => (add.every(id => was.has(id)) ? was : new Set([...was, ...add])));
   });
-  const isOpen = (id: number) => id === selectedMessage() || opened().has(id);
+  // The selected message comes first: the other cards wait, folded, until it
+  // shows and the selection has rested a moment, so moving down the list
+  // with the keys loads one message per stop, not a conversation.
+  const [others, setOthers] = createSignal(false);
+  let rest: number | undefined;
+  createEffect(on(selectedMessage, () => {
+    window.clearTimeout(rest);
+    setOthers(false);
+  }));
+  onCleanup(() => window.clearTimeout(rest));
+  const isOpen = (id: number) => id === selectedMessage() || (others() && opened().has(id));
 
   let pane!: HTMLElement;
   let scroller: HTMLDivElement | undefined;
@@ -114,7 +124,11 @@ export function ReadingPane(props: { standalone?: boolean }) {
     if (id === selectedMessage() && shown) pane.dataset.openMs = (performance.now() - openedAt).toFixed(1);
     waiting.delete(id);
     pin();
-    if (waiting.size === 0 && pinned) {
+    if (id === selectedMessage() && !others()) {
+      window.clearTimeout(rest);
+      rest = window.setTimeout(() => setOthers(true), 150);
+    }
+    if (waiting.size === 0 && pinned && others()) {
       window.clearTimeout(release);
       release = window.setTimeout(() => { pinned = false; }, 400);
     }
@@ -168,7 +182,7 @@ export function ReadingPane(props: { standalone?: boolean }) {
                 when={isOpen(id)}
                 fallback={<Show when={header(id)}>{m => (
                   <button class="reading-folded" title="Show this message"
-                    onClick={() => { pinned = false; setOpened(was => new Set([...was, id])); }}>
+                    onClick={() => { pinned = false; setOthers(true); setOpened(was => new Set([...was, id])); }}>
                     <strong>{m().from_me ? "You" : m().from.name || m().from.addr}</strong>
                     <span class="reading-folded-preview">{m().preview}</span>
                     <time dateTime={m().received_at}>{shortWhen.format(new Date(m().received_at))}</time>

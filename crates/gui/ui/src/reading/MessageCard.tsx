@@ -193,7 +193,7 @@ export function MessageCard(props: {
             </div>
           );
           return (
-            <article class="reading-message" classList={{ stacked: props.stacked }} aria-label={`Message from ${m().from.name || m().from.addr}`}>
+            <article class="reading-message" classList={{ stacked: props.stacked }} data-subject={m().subject} aria-label={`Message from ${m().from.name || m().from.addr}`}>
               <header class="reading-header"
                 onPointerEnter={() => setHeaderActive(true)}
                 onPointerLeave={e => setHeaderActive(e.currentTarget.contains(document.activeElement))}
