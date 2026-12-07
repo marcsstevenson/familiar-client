@@ -247,6 +247,7 @@ pub fn required(tx: &WriteTx<'_>, p: &OpPayload) -> Vec<Access> {
             }
             v
         }
+        OpPayload::MoveEvent(_) => vec![Access::Write],
         OpPayload::DeleteEvent(e) => {
             let mut v = vec![Access::Delete];
             if meeting(e.event) {

@@ -333,6 +333,17 @@ impl WriteTx<'_> {
         Ok(())
     }
 
+    /// Keeps an event's source email when it moves to another calendar and
+    /// takes a new server ID (a series' master ID for a series).
+    pub fn move_event_mail(&self, from: (CalendarId, &str), to: (CalendarId, &str)) -> Result<()> {
+        self.tx.execute(
+            "UPDATE OR IGNORE event_mail SET calendar_id = ?3, remote_id = ?4
+             WHERE calendar_id = ?1 AND remote_id = ?2",
+            params![from.0, from.1, to.0, to.1],
+        )?;
+        Ok(())
+    }
+
     /// Keeps the link when Graph replaces a queued series with its occurrences.
     pub fn confirm_series_mail(
         &self,
@@ -381,6 +392,11 @@ impl WriteTx<'_> {
     /// An account's calendars, the default first.
     pub fn calendars(&self, account: AccountId) -> Result<Vec<Calendar>> {
         calendars_of(self.c(), account)
+    }
+
+    /// A calendar by local ID.
+    pub fn calendar(&self, id: CalendarId) -> Result<Option<Calendar>> {
+        calendar_by_id(self.c(), id)
     }
 
     /// A calendar by server ID.

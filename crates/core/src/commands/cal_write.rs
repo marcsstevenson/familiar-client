@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Calendar writes (WP 2.4): `fam cal add`, `edit`, `delete` and `rsvp`.
+//! Calendar writes (WP 2.4): `fam cal add`, `edit`, `delete`, `move` and `rsvp`.
 //!
 //! Like mail writes, each one changes this device's calendar at once and is
 //! queued for the server; see [`crate::events`] and [`crate::ops`].
@@ -763,6 +763,84 @@ impl Command for CalDelete {
         let paths = DaemonPaths::resolve()?;
         let req = delete_request(&open(&paths)?, &i)?;
         submit_at(&paths, req, &flags(i.dry_run, i.wait, i.wait_secs))
+    }
+
+    fn render_text(&self, o: &WriteOutput) -> String {
+        o.render()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// fam cal move
+
+/// `fam cal move`.
+pub struct CalMove;
+
+/// Input for `fam cal move`.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CalMoveInput {
+    /// Local event ID (from fam cal list).
+    #[schemars(extend("x-positional" = 0))]
+    pub event: i64,
+    /// Calendar it goes to: a name ("Family Room") or a purpose from
+    /// [calendar.purposes] ("family"), in the event's account.
+    #[serde(default)]
+    #[schemars(extend("x-positional" = 1))]
+    pub to: Option<String>,
+    /// Or: the exact local calendar ID from cal calendars.
+    #[serde(default)]
+    pub calendar_id: Option<i64>,
+    /// Move the whole recurring series.
+    #[serde(default)]
+    pub series: bool,
+    /// Only show what would happen.
+    #[serde(default)]
+    pub dry_run: bool,
+    /// Wait until the server has it (needs famd).
+    #[serde(default)]
+    pub wait: bool,
+    /// Seconds --wait waits at most (default 60).
+    #[serde(default)]
+    pub wait_secs: Option<u32>,
+}
+
+/// Turns `fam cal move`'s input into a request.
+pub fn move_request(cfg: Option<&Config>, i: &CalMoveInput) -> Result<WriteRequest, CommandError> {
+    if i.calendar_id.is_some() == i.to.is_some() {
+        return Err(CommandError::usage(
+            "give the calendar it goes to, by name or with --calendar-id",
+        ));
+    }
+    let (account, calendar) = target(cfg, i.to.as_deref(), None, None)?;
+    Ok(WriteRequest::EventMove {
+        event: i.event,
+        series: i.series,
+        calendar_id: i.calendar_id,
+        calendar,
+        account,
+    })
+}
+
+impl Command for CalMove {
+    type Input = CalMoveInput;
+    type Output = WriteOutput;
+    const SPEC: CommandSpec = CommandSpec {
+        path: &["cal", "move"],
+        summary: "Move an event to another calendar",
+        description: "Moves an event to another calendar of the same account: the server gets a copy in that calendar and the original is deleted. The event shows in its new calendar once the server has it. --series moves the whole recurring series (an occurrence can't move on its own). Meetings with guests, events with attachments and series with separately changed occurrences can't be moved, because a copy would lose or resend them. Not yet for Google accounts.",
+        access: Access::Write,
+        errors: WRITE_ERRORS,
+    };
+
+    fn run(&self, _ctx: &Context<'_>, i: CalMoveInput) -> Result<WriteOutput, CommandError> {
+        let cfg = config()?;
+        let req = move_request(cfg.as_ref(), &i)?;
+        submit_at(
+            &DaemonPaths::resolve()?,
+            req,
+            &flags(i.dry_run, i.wait, i.wait_secs),
+        )
     }
 
     fn render_text(&self, o: &WriteOutput) -> String {

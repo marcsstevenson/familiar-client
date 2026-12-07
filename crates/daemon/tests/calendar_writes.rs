@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! WP 2.4: calendar writes against the mock. Events are added (to a
 //! purpose's calendar, from an email, recurring), changed, answered and
-//! deleted; each shows locally at once, reaches the server through famd's
+//! deleted or moved to another calendar; each shows locally at once, reaches the server through famd's
 //! op runner, and the store agrees with the mock afterwards. Offline adds
 //! wait for famd, and refusals are undone.
 
@@ -17,8 +17,8 @@ use familiar_config::Config;
 use familiar_config::model::Purpose;
 use familiar_core::ErrorKind;
 use familiar_core::commands::cal_write::{
-    CalAddInput, CalDeleteInput, CalEditInput, CalRsvpInput, add_at, delete_request, edit_request,
-    rsvp_request,
+    CalAddInput, CalDeleteInput, CalEditInput, CalMoveInput, CalRsvpInput, add_at, delete_request,
+    edit_request, move_request, rsvp_request,
 };
 use familiar_core::commands::write::{WriteFlags, submit_at};
 use familiar_core::events::{instant, today_in};
@@ -716,5 +716,243 @@ async fn offline_adds_wait_and_refusals_undo() {
     .await
     .unwrap_err();
     assert_eq!(err.kind, ErrorKind::Config);
+    env.stop().await;
+}
+
+async fn move_to(env: &Env, i: CalMoveInput) -> Result<WriteOutput, familiar_core::CommandError> {
+    let req = move_request(Some(&config()), &i)?;
+    submit(env, req, waiting()).await
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn events_move_to_another_calendar() {
+    let mut env = Env::new(120).await;
+    let family_remote = env
+        .mock
+        .mailbox(KEY)
+        .add_calendar(familiar_mock_graph::Calendar {
+            id: String::new(),
+            name: "Family Room".into(),
+            is_default: false,
+            color: "auto".into(),
+            owner: None,
+        });
+    let mail_remote = env
+        .mock
+        .mailbox(KEY)
+        .add_message(Message::new(
+            "inbox",
+            "Dentist reminder",
+            EmailAddress::new("Clinic", "clinic@example.com"),
+            utc(now(&env) - 3600),
+        ))
+        .unwrap();
+    env.start(policy());
+    env.until("first sync", LIMIT, |e| e.settled(30)).await;
+    env.until("calendar and email", LIMIT, |e| {
+        e.reader()
+            .message_by_remote(e.account(), &mail_remote)
+            .unwrap()
+            .is_some()
+            && e.reader()
+                .calendar_by_remote(e.account(), &family_remote)
+                .unwrap()
+                .is_some()
+    })
+    .await;
+    let family = env
+        .reader()
+        .calendar_by_remote(env.account(), &family_remote)
+        .unwrap()
+        .unwrap();
+
+    let mail = env
+        .reader()
+        .message_by_remote(env.account(), &mail_remote)
+        .unwrap()
+        .unwrap();
+    // One event, with notes and a reminder, moves by purpose: the copy keeps
+    // them, the original goes, and the local row keeps its ID.
+    let d2 = day(&env, 2);
+    let out = add(
+        &env,
+        CalAddInput {
+            body: Some("Bring the card".into()),
+            from_mail: Some(mail.id.0),
+            reminder: Some(45),
+            location: Some("Main St".into()),
+            ..base("Dentist", format!("{} 09:30", d2.format("%Y-%m-%d")))
+        },
+        waiting(),
+    )
+    .await
+    .unwrap();
+    let dentist = env.reader().event(EventId(created(&out))).unwrap().unwrap();
+    let home = dentist.data.calendar;
+    assert_ne!(home, family.id);
+    let out = move_to(
+        &env,
+        CalMoveInput {
+            event: dentist.id.0,
+            to: Some("family".into()),
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.ops[0].state, "done", "{out:?}");
+    assert_eq!(out.ops[0].kind, "move_event");
+    assert!(
+        out.ops[0].summary.contains("to Family Room"),
+        "{}",
+        out.ops[0].summary
+    );
+    assert!(
+        env.mock
+            .mailbox(KEY)
+            .event(&dentist.data.remote_id)
+            .is_none()
+    );
+    let moved = env.reader().event(dentist.id).unwrap().unwrap();
+    assert_eq!(moved.data.calendar, family.id);
+    assert_ne!(moved.data.remote_id, dentist.data.remote_id);
+    assert_eq!(moved.data.start_at, at(d2, 9, 30));
+    let server = env.mock.mailbox(KEY).event(&moved.data.remote_id).unwrap();
+    assert_eq!(
+        server.calendar_id,
+        env.mock.mailbox(KEY).calendar_id("Family Room").unwrap()
+    );
+    assert_eq!(server.start.timestamp(), at(d2, 9, 30));
+    assert_eq!(server.end.timestamp(), at(d2, 10, 30));
+    assert_eq!(server.location, "Main St");
+    assert_eq!(server.reminder_minutes, Some(45));
+    assert!(server.body_html.unwrap().contains("Bring the card"));
+    assert_eq!(
+        server.time_zone.as_deref(),
+        Some("New Zealand Standard Time")
+    );
+    assert_eq!(mock_named(&env, "Dentist").len(), 1);
+    // The source email stays linked.
+    assert_eq!(env.reader().event_mail(&moved.data).unwrap(), Some(mail.id));
+    // A later sync agrees: one copy, in Family Room.
+    sync_now(&env).await;
+    env.until("synced after the move", LIMIT, |e| {
+        let l = local_named(e, "Dentist");
+        l.len() == 1 && l[0].data.calendar == family.id
+    })
+    .await;
+
+    // A series: an occurrence alone is refused, the whole series moves.
+    let d3 = day(&env, 3);
+    let out = add(
+        &env,
+        CalAddInput {
+            repeat: Some("weekly".into()),
+            count: Some(3),
+            ..base("Piano", format!("{} 16:00", d3.format("%Y-%m-%d")))
+        },
+        waiting(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.ops[0].state, "done", "{out:?}");
+    env.until("piano occurrences", LIMIT, |e| {
+        local_named(e, "Piano").len() == 3
+    })
+    .await;
+    let first = local_named(&env, "Piano").remove(0);
+    let err = move_to(
+        &env,
+        CalMoveInput {
+            event: first.id.0,
+            calendar_id: Some(family.id.0),
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(err.kind, ErrorKind::Usage, "{err:?}");
+    let out = move_to(
+        &env,
+        CalMoveInput {
+            event: first.id.0,
+            calendar_id: Some(family.id.0),
+            series: true,
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.ops[0].state, "done", "{out:?}");
+    let family_mock = env.mock.mailbox(KEY).calendar_id("Family Room").unwrap();
+    let server = mock_named(&env, "Piano");
+    assert_eq!(server.len(), 3);
+    assert!(server.iter().all(|e| e.calendar_id == family_mock));
+    let local = local_named(&env, "Piano");
+    assert_eq!(local.len(), 3, "{local:?}");
+    assert!(local.iter().all(|e| e.data.calendar == family.id));
+    assert_eq!(local[0].data.start_at, at(d3, 16, 0));
+    assert_eq!(
+        local[2].data.start_at,
+        at(d3 + chrono::Duration::days(14), 16, 0)
+    );
+
+    // Refused before anything changes: a meeting with guests, and a move
+    // to the calendar it is already in.
+    let out = add(
+        &env,
+        CalAddInput {
+            attendee: vec!["Coach <coach@club.example>".into()],
+            ..base("Training", format!("{} 18:00", d2.format("%Y-%m-%d")))
+        },
+        waiting(),
+    )
+    .await
+    .unwrap();
+    let training = created(&out);
+    let err = move_to(
+        &env,
+        CalMoveInput {
+            event: training,
+            calendar_id: Some(family.id.0),
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(err.message.contains("meeting"), "{err:?}");
+    let err = move_to(
+        &env,
+        CalMoveInput {
+            event: dentist.id.0,
+            to: Some("Family Room".into()),
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(err.message.contains("already in"), "{err:?}");
+    // And back home by ID.
+    let out = move_to(
+        &env,
+        CalMoveInput {
+            event: dentist.id.0,
+            calendar_id: Some(home.0),
+            ..CalMoveInput::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(out.ops[0].state, "done", "{out:?}");
+    assert_eq!(
+        env.reader()
+            .event(dentist.id)
+            .unwrap()
+            .unwrap()
+            .data
+            .calendar,
+        home
+    );
+    assert_eq!(mock_named(&env, "Dentist").len(), 1);
     env.stop().await;
 }

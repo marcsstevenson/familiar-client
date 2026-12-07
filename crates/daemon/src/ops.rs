@@ -21,7 +21,7 @@ use std::time::Duration;
 use familiar_core::compose::{
     self, AttachmentData, DraftOp, DraftUpdateOp, Recipient, ResponseKind,
 };
-use familiar_core::events::{self, EventOp};
+use familiar_core::events::{self, EventMoveOp, EventOp};
 use familiar_core::ops::{OpPayload, OpResult, finish_local, undo_local};
 use familiar_provider_graph::{CalendarApi, Error as GraphError, GraphEvent, MailApi, Priority};
 use familiar_store::{
@@ -438,6 +438,7 @@ impl OpRunner {
                     r => r?,
                 }
             }
+            OpPayload::MoveEvent(m) => self.move_event(op, m).await?,
             OpPayload::SetRead { message, read, .. } => {
                 api.set_read(&self.message_remote(*message)?, *read, pr)
                     .await?
@@ -670,6 +671,112 @@ impl OpRunner {
         } else {
             self.store_event(&cal, local, &ge)
         }
+    }
+
+    /// Moves an event or series: Graph has no move for events, so this
+    /// copies it into the target calendar (once, by transactionId and the
+    /// saved copy ID), deletes the original, then moves the local rows.
+    async fn move_event(&self, op: &Op, m: &mut EventMoveOp) -> Result<(), GraphError> {
+        let pr = Priority::User;
+        let to = self.calendar(CalendarId(m.to_calendar))?;
+        let original = m.original.clone();
+        let copy = match m.remote_id.clone() {
+            Some(r) => match self.cal.event(&r, pr).await? {
+                Some(g) => g,
+                None => return Err(GraphError::NotFound("the moved copy has gone".into())),
+            },
+            None => {
+                let Some(raw) = self
+                    .cal
+                    .event_for_copy(&original, m.series.is_some(), pr)
+                    .await?
+                else {
+                    return Err(GraphError::NotFound("the event has gone".into()));
+                };
+                let ge: GraphEvent = serde_json::from_value(raw.clone())
+                    .map_err(|e| GraphError::Decode(e.to_string()))?;
+                if !ge.attendees.is_empty() {
+                    return Err(refused(
+                        "it has guests now; moving it would resend their invitations".into(),
+                    ));
+                }
+                if ge.has_attachments {
+                    return Err(refused(
+                        "it has attachments, which a move would lose".into(),
+                    ));
+                }
+                let some = |k: &str| raw[k].as_array().is_some_and(|a| !a.is_empty());
+                if some("cancelledOccurrences") {
+                    return Err(refused(
+                        "occurrences of this series were deleted, and a copy would bring them back"
+                            .into(),
+                    ));
+                }
+                if some("exceptionOccurrences") {
+                    return Err(refused(
+                        "occurrences of this series were changed on their own, which a copy would lose"
+                            .into(),
+                    ));
+                }
+                let Some((start, end)) = ge.times() else {
+                    return Err(GraphError::Decode("the event has no start or end".into()));
+                };
+                let zone = ge
+                    .original_start_time_zone
+                    .as_deref()
+                    .and_then(familiar_core::tz::to_iana)
+                    .unwrap_or_else(|| {
+                        crate::log(&format!(
+                            "{}: moving event {}: unknown zone {:?}, copying in UTC",
+                            self.key, m.event, ge.original_start_time_zone
+                        ));
+                        "UTC".into()
+                    });
+                let body =
+                    events::copy_json(&raw, start, end, ge.is_all_day, &zone, &m.transaction_id);
+                let g = self.cal.create_event(&to.remote_id, &body, pr).await?;
+                m.remote_id = Some(g.id.clone());
+                self.save(op, &OpPayload::MoveEvent(m.clone()))?;
+                g
+            }
+        };
+        match self.cal.delete_event(&original, pr).await {
+            // Already gone: the retry of a delete that landed.
+            Err(GraphError::NotFound(_)) => {}
+            r => r?,
+        }
+        let (from, copy_id) = (CalendarId(m.from_calendar), copy.id.clone());
+        self.w
+            .write(|tx| tx.move_event_mail((from, &original), (to.id, &copy_id)))?;
+        match &m.series {
+            Some(master) => {
+                // The new rows first, so a failed refresh leaves the old
+                // ones (and this op's event) for the retry.
+                self.refresh_series(&to, &copy.id, None).await?;
+                let acc = self.account;
+                self.w.write(|tx| {
+                    for old in tx.events_of_series(acc, master)? {
+                        tx.delete_event(old.id)?;
+                    }
+                    Ok(())
+                })?;
+                Ok(())
+            }
+            None => {
+                let (row, _) = self.event_row(m.event)?;
+                self.store_event(&to, row.id, &copy)
+            }
+        }
+    }
+}
+
+/// An error the runner treats as final: the server would refuse it again.
+fn refused(msg: String) -> GraphError {
+    GraphError::Graph {
+        status: 400,
+        code: "cannotMove".into(),
+        message: msg,
+        request_id: None,
     }
 }
 

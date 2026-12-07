@@ -745,6 +745,11 @@ impl GmailOps {
                     )
                     .await?;
             }
+            OpPayload::MoveEvent(_) => {
+                return Err(final_error(
+                    "Familiar can't move Google Calendar events yet",
+                ));
+            }
             OpPayload::DeleteEvent(d) => {
                 if d.comment.as_deref().is_some_and(|c| !c.is_empty()) {
                     return Err(final_error(

@@ -29,7 +29,8 @@ use serde_json::Value;
 use crate::compose::{self, AttachmentData, ComposeRequest, DraftOp, DraftUpdateOp, Recipient};
 use crate::error::{CommandError, ErrorKind};
 use crate::events::{
-    self, EventChanges, EventDeleteOp, EventFields, EventOp, EventRespondOp, EventUpdateOp, Rsvp,
+    self, EventChanges, EventDeleteOp, EventFields, EventMoveOp, EventOp, EventRespondOp,
+    EventUpdateOp, Rsvp,
 };
 
 /// What one queued op does, with what it needs to undo itself.
@@ -155,6 +156,8 @@ pub enum OpPayload {
     RespondEvent(EventRespondOp),
     /// Delete an event or a series; for a meeting you organised, cancel it.
     DeleteEvent(EventDeleteOp),
+    /// Move an event or a series to another calendar of its account.
+    MoveEvent(EventMoveOp),
 }
 
 impl OpPayload {
@@ -177,6 +180,7 @@ impl OpPayload {
             OpPayload::UpdateEvent(_) => "update_event",
             OpPayload::RespondEvent(_) => "respond_event",
             OpPayload::DeleteEvent(_) => "delete_event",
+            OpPayload::MoveEvent(_) => "move_event",
         }
     }
 
@@ -200,6 +204,7 @@ impl OpPayload {
             OpPayload::UpdateEvent(e) => event_or_series(e.event, e.series.as_deref()),
             OpPayload::RespondEvent(e) => event_or_series(e.event, e.series.as_deref()),
             OpPayload::DeleteEvent(e) => event_or_series(e.event, e.series.as_deref()),
+            OpPayload::MoveEvent(e) => event_or_series(e.event, e.series.as_deref()),
         }
     }
 
@@ -450,6 +455,19 @@ pub enum WriteRequest {
         /// A note for the attendees' cancellation.
         comment: Option<String>,
     },
+    /// Move an event (or its series) to another calendar of its account.
+    EventMove {
+        /// Local event ID.
+        event: i64,
+        /// Move the whole series.
+        series: bool,
+        /// Exact local calendar ID it goes to.
+        calendar_id: Option<i64>,
+        /// Or: the calendar's name.
+        calendar: Option<String>,
+        /// Account key, when a purpose named the calendar; must be the event's.
+        account: Option<String>,
+    },
     /// Answer an invitation.
     EventRespond {
         /// Local event ID.
@@ -493,6 +511,7 @@ impl WriteRequest {
             WriteRequest::EventCreate { .. } => "cal.add",
             WriteRequest::EventUpdate { .. } => "cal.edit",
             WriteRequest::EventDelete { .. } => "cal.delete",
+            WriteRequest::EventMove { .. } => "cal.move",
             WriteRequest::EventRespond { .. } => "cal.rsvp",
         }
     }
@@ -1503,6 +1522,57 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
                 }),
             });
         }
+        WriteRequest::EventMove {
+            event,
+            series,
+            calendar_id,
+            calendar,
+            account,
+        } => {
+            let (e, master) = need_event(tx, *event, *series)?;
+            let from = tx
+                .calendar(e.data.calendar)
+                .map_err(store_err)?
+                .ok_or_else(|| CommandError::internal("the event's calendar is missing"))?;
+            let acc = accounts
+                .iter()
+                .find(|a| a.id == e.data.account)
+                .ok_or_else(|| CommandError::internal("the event's account is missing"))?;
+            let to = move_target(
+                tx,
+                acc,
+                *calendar_id,
+                calendar.as_deref(),
+                account.as_deref(),
+            )?;
+            check_movable(tx, acc, &e, &from, &to, master.as_deref())?;
+            let tid = placeholder_remote_id();
+            out.push(Planned {
+                delay_secs: 0,
+                account: e.data.account,
+                account_key: acc.key.clone(),
+                summary: format!(
+                    "move {}{:?} on {} from {} to {}",
+                    if master.is_some() { "every " } else { "" },
+                    short(&e.data.subject),
+                    event_when(&e.data),
+                    from.name,
+                    to.name
+                ),
+                payload: OpPayload::MoveEvent(EventMoveOp {
+                    event: e.id.0,
+                    original: master.clone().unwrap_or_else(|| e.data.remote_id.clone()),
+                    series: master,
+                    from_calendar: from.id.0,
+                    to_calendar: to.id.0,
+                    transaction_id: tid
+                        .strip_prefix(LOCAL_REMOTE_PREFIX)
+                        .unwrap_or(&tid)
+                        .to_string(),
+                    remote_id: None,
+                }),
+            });
+        }
         WriteRequest::EventRespond {
             event,
             series,
@@ -1547,6 +1617,103 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
     }
     let _ = &accounts;
     Ok(out)
+}
+
+/// The calendar an event moves to: by ID or name, in the event's account.
+fn move_target(
+    tx: &WriteTx<'_>,
+    acc: &familiar_store::Account,
+    calendar_id: Option<i64>,
+    calendar: Option<&str>,
+    account: Option<&str>,
+) -> Result<familiar_store::Calendar, CommandError> {
+    let cross = || {
+        CommandError::usage(format!(
+            "Familiar can only move an event to another calendar of the same account ({})",
+            acc.key
+        ))
+    };
+    if account
+        .is_some_and(|a| !a.eq_ignore_ascii_case(&acc.key) && !a.eq_ignore_ascii_case(&acc.email))
+    {
+        return Err(cross());
+    }
+    if let Some(id) = calendar_id {
+        let c = tx
+            .calendar(familiar_store::CalendarId(id))
+            .map_err(store_err)?
+            .ok_or_else(|| CommandError::new(ErrorKind::NotFound, format!("no calendar {id}")))?;
+        if c.account != acc.id {
+            return Err(cross());
+        }
+        return Ok(c);
+    }
+    let name = calendar.ok_or_else(|| CommandError::usage("say which calendar it goes to"))?;
+    tx.calendars(acc.id)
+        .map_err(store_err)?
+        .into_iter()
+        .find(|c| c.name.eq_ignore_ascii_case(name.trim()))
+        .ok_or_else(|| {
+            CommandError::new(
+                ErrorKind::NotFound,
+                format!("{} has no calendar called {name:?}", acc.key),
+            )
+        })
+}
+
+/// Refuses moves the copy-and-delete can't do without losing something.
+fn check_movable(
+    tx: &WriteTx<'_>,
+    acc: &familiar_store::Account,
+    e: &familiar_store::Event,
+    from: &familiar_store::Calendar,
+    to: &familiar_store::Calendar,
+    master: Option<&str>,
+) -> Result<(), CommandError> {
+    let no = |why: String| Err(CommandError::usage(why));
+    let subject = short(&e.data.subject);
+    if acc.provider == "gmail" {
+        return no("Familiar can't move Google Calendar events yet".into());
+    }
+    if to.id == from.id {
+        return no(format!("{subject:?} is already in {}", to.name));
+    }
+    if !from.can_edit || !to.can_edit {
+        let ro = if from.can_edit { &to.name } else { &from.name };
+        return Err(CommandError::new(
+            ErrorKind::PermissionDenied,
+            format!("{ro:?} is read-only for {}", acc.key),
+        ));
+    }
+    if e.data.remote_id.starts_with(LOCAL_REMOTE_PREFIX) {
+        return no(format!(
+            "{subject:?} hasn't reached the server yet; try again in a moment"
+        ));
+    }
+    if !e.data.is_organizer || !e.data.attendees.is_empty() {
+        return no(format!(
+            "{subject:?} is a meeting; moving it would cancel it for the guests and invite them again"
+        ));
+    }
+    if e.data.has_attachments {
+        return no(format!(
+            "{subject:?} has attachments, which a move would lose"
+        ));
+    }
+    if e.data.series_master_id.is_some() && master.is_none() {
+        return no(format!(
+            "{subject:?} is part of a recurring series; move the entire series (--series)"
+        ));
+    }
+    if let Some(m) = master {
+        let rows = tx.events_of_series(acc.id, m).map_err(store_err)?;
+        if rows.iter().any(|r| r.data.kind == "exception") {
+            return no(format!(
+                "{subject:?} has occurrences changed on their own, which a move would lose"
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn event_when(d: &familiar_store::EventData) -> String {
@@ -1942,7 +2109,8 @@ fn apply_inner(
         OpPayload::CreateEvent(e) => events::apply_create(tx, e),
         OpPayload::UpdateEvent(e) => events::apply_update(tx, e),
         OpPayload::RespondEvent(e) => events::apply_respond(tx, e),
-        OpPayload::DeleteEvent(_) => Ok(()),
+        // The runner writes the moved rows once the server has the copy.
+        OpPayload::DeleteEvent(_) | OpPayload::MoveEvent(_) => Ok(()),
         OpPayload::SetRead { message, read, .. } => tx.set_read(MessageId(*message), *read),
         OpPayload::SetFlag {
             message, flagged, ..
@@ -2062,7 +2230,8 @@ pub fn undo_local(tx: &WriteTx<'_>, p: &OpPayload) -> familiar_store::Result<()>
         OpPayload::UpdateEvent(e) => events::restore(tx, &e.prev),
         OpPayload::RespondEvent(e) => events::restore(tx, &e.prev),
         // Hidden while queued; shows again once the op is gone.
-        OpPayload::DeleteEvent(_) => Ok(()),
+        // The runner writes the moved rows once the server has the copy.
+        OpPayload::DeleteEvent(_) | OpPayload::MoveEvent(_) => Ok(()),
         OpPayload::SetRead { message, prev, .. } => gone(tx.set_read(MessageId(*message), *prev)),
         OpPayload::SetFlag { message, prev, .. } => {
             gone(tx.set_flagged(MessageId(*message), *prev))

@@ -272,6 +272,30 @@ pub struct EventDeleteOp {
     pub comment: Option<String>,
 }
 
+/// Move an event or a series to another calendar of the same account.
+/// Graph has no move for events, so the runner copies it into the target
+/// calendar and deletes the original.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct EventMoveOp {
+    /// Local event ID.
+    pub event: i64,
+    /// The series master's server ID, to move the whole series.
+    #[serde(default)]
+    pub series: Option<String>,
+    /// Local ID of the calendar it comes from.
+    pub from_calendar: i64,
+    /// Local ID of the calendar it goes to.
+    pub to_calendar: i64,
+    /// Server ID of the original (the series master's for a series), kept
+    /// here because the local row takes the copy's ID once it is made.
+    pub original: String,
+    /// Sent as Graph's `transactionId`, so a repeated POST makes one copy.
+    pub transaction_id: String,
+    /// The copy's server ID once made (a series master's, if recurring).
+    #[serde(default)]
+    pub remote_id: Option<String>,
+}
+
 fn zone(name: &str) -> Tz {
     tz::parse_zone(name).unwrap_or(Tz::UTC)
 }
@@ -294,6 +318,50 @@ fn date_of(t: i64) -> NaiveDate {
     DateTime::from_timestamp(t, 0)
         .unwrap_or_default()
         .date_naive()
+}
+
+/// The fields of a Graph event (as a GET returns it) that a copy in another
+/// calendar keeps. Attendees are left out: moves are only for events
+/// without guests.
+const COPIED: [&str; 11] = [
+    "subject",
+    "body",
+    "isAllDay",
+    "location",
+    "locations",
+    "showAs",
+    "sensitivity",
+    "importance",
+    "categories",
+    "isReminderOn",
+    "reminderMinutesBeforeStart",
+];
+
+/// The body that creates a copy of `raw` (a Graph event, times in UTC) in
+/// another calendar: its start and end (`start_at`, `end_at`) set in `iana`
+/// so a series keeps its wall-clock time across daylight saving, and its
+/// recurrence when it is a series master.
+pub fn copy_json(
+    raw: &Value,
+    start_at: i64,
+    end_at: i64,
+    all_day: bool,
+    iana: &str,
+    transaction_id: &str,
+) -> Value {
+    let mut out = serde_json::Map::new();
+    for k in COPIED {
+        if let Some(v) = raw.get(k).filter(|v| !v.is_null()) {
+            out.insert(k.into(), v.clone());
+        }
+    }
+    if let Some(r) = raw.get("recurrence").filter(|v| !v.is_null()) {
+        out.insert("recurrence".into(), r.clone());
+    }
+    out.insert("start".into(), graph_time(start_at, all_day, iana));
+    out.insert("end".into(), graph_time(end_at, all_day, iana));
+    out.insert("transactionId".into(), json!(transaction_id));
+    Value::Object(out)
 }
 
 /// Graph's `dateTimeTimeZone` for a time.

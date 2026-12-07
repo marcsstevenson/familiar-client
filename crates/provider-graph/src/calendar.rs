@@ -384,6 +384,39 @@ impl CalendarApi {
         }
     }
 
+    /// One event by ID as JSON, with what a copy of it in another calendar
+    /// needs, times in UTC. For a series master (`series`) that includes
+    /// `cancelledOccurrences` and the IDs of `exceptionOccurrences`, which
+    /// only come when asked for. `None` if it's gone.
+    pub async fn event_for_copy(
+        &self,
+        id: &str,
+        series: bool,
+        priority: Priority,
+    ) -> Result<Option<serde_json::Value>> {
+        const SELECT: &str = "subject,body,start,end,isAllDay,location,locations,showAs,\
+            sensitivity,importance,categories,isReminderOn,reminderMinutesBeforeStart,\
+            recurrence,originalStartTimeZone,attendees,isOrganizer,hasAttachments,type";
+        let extra = if series {
+            ",cancelledOccurrences,exceptionOccurrences&$expand=exceptionOccurrences($select=id)"
+        } else {
+            ""
+        };
+        match self
+            .client
+            .get(
+                &format!("{}/events/{id}?$select={SELECT}{extra}", self.user),
+                priority,
+                &[PREFER_UTC],
+            )
+            .await
+        {
+            Ok(v) => Ok(Some(v)),
+            Err(Error::NotFound(_)) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
     /// One page of a calendar's calendarView delta for `[start, end)`.
     /// Start with `link = None`; follow `next_link` until a page carries
     /// the `delta_link`. The window travels inside the links.

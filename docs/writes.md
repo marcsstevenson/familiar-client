@@ -36,6 +36,7 @@ until the server has them.
 | `fam cal edit <event> [--subject] [--start] [--end \| --minutes] [--location] [--series]` | Change an event, or with `--series` every event of its series | write |
 | `fam cal delete <event> [--series] [--comment] [--yes]` | Delete; a meeting you organised is cancelled and attendees told (needs `--yes`) | delete |
 | `fam cal rsvp <event> accept\|tentative\|decline [--no-reply] [--series]` | Answer an invitation; a declined meeting leaves the calendar | write |
+| `fam cal move <event> <calendar> [--calendar-id] [--series]` | Move to another calendar of the same account (name or purpose); see below | write |
 
 The compose commands also take `--markdown`: the body is Markdown and is
 saved as HTML. A single line break stays a line break, as people expect in
@@ -51,6 +52,26 @@ Exit codes: a refused change under `--wait` is `server` (12); a `--wait`
 that times out is `offline` (7) and the change stays queued; `--wait`
 without famd is `daemon_unavailable` (11) and nothing changes; a permanent
 delete without `--yes` is `confirmation_required` (10).
+
+## Moving events between calendars
+
+Graph has no move for events, so `fam cal move` (and **Move to calendar**
+in the app's event menu) has famd copy the event into the target calendar
+and then delete the original. The copy keeps the subject, notes, times (in
+the event's own time zone, so a series keeps its wall-clock time), place,
+show-as, categories, reminder and repeat pattern. It gets a new server ID;
+the local event ID stays the same, and the event shows in its new calendar
+once the server has the copy. A retry after a lost answer makes no second
+copy (`transactionId`, and the copy's ID saved in the op).
+
+Refused, because a copy would lose or resend something:
+
+- meetings with guests, and invitations from someone else (the guests
+  would get a cancellation and a new invitation);
+- events with attachments;
+- one occurrence of a series (move the series with `--series`), and a
+  series with occurrences changed on their own or deleted;
+- another account's calendar, and Google accounts (not yet).
 
 ## Reporting junk and phishing
 

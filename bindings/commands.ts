@@ -524,6 +524,23 @@ export type CalListOutput = {
   warnings?: Array<string>;
 };
 
+export type CalMoveInput = {
+  /** Or: the exact local calendar ID from cal calendars. */
+  calendar_id?: number | null;
+  /** Only show what would happen. */
+  dry_run?: boolean;
+  /** Local event ID (from fam cal list). */
+  event: number;
+  /** Move the whole recurring series. */
+  series?: boolean;
+  /** Calendar it goes to: a name ("Family Room") or a purpose from [calendar.purposes] ("family"), in the event's account. */
+  to?: string | null;
+  /** Wait until the server has it (needs famd). */
+  wait?: boolean;
+  /** Seconds --wait waits at most (default 60). */
+  wait_secs?: number | null;
+};
+
 export type CalProposeInput = {
   /** The email (local message ID). */
   from_mail: number;
@@ -2137,6 +2154,8 @@ export interface Commands {
   "cal.edit": { input: CalEditInput; output: WriteOutput };
   /** List events in a date range */
   "cal.list": { input: CalListInput; output: CalListOutput };
+  /** Move an event to another calendar */
+  "cal.move": { input: CalMoveInput; output: WriteOutput };
   /** Suggest calendar events from an email, without adding them */
   "cal.propose": { input: CalProposeInput; output: CalProposeOutput };
   /** Answer a meeting invitation */
@@ -2278,6 +2297,7 @@ export const COMMAND_NAMES = [
   "cal.delete",
   "cal.edit",
   "cal.list",
+  "cal.move",
   "cal.propose",
   "cal.rsvp",
   "cal.search",
