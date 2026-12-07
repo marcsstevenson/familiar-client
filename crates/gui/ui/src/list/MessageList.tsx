@@ -71,7 +71,8 @@ export function MessageList() {
   let landing: { ids: ReadonlySet<number>; at: number } | null = null;
   const isPicked = (i: number) => {
     const r = rowAt(i);
-    return r !== undefined && picked().has(r.id);
+    // Any member: a conversation stays picked when a new reply becomes its head.
+    return r !== undefined && rowIds(r).some(id => picked().has(id));
   };
   /** The message the list is on: the open one, or the cursor's in a multiple selection. */
   const focusId = () => selectedMessage() ?? (multiPicked() ? cursorId : null);
@@ -411,7 +412,7 @@ export function MessageList() {
 
   /** Picks every message of `row`, or unpicks them if it is picked. */
   function flip(next: Map<number, string>, row: Row) {
-    const on = !next.has(row.id);
+    const on = !rowIds(row).some(id => next.has(id));
     for (const id of rowIds(row)) {
       if (on) next.set(id, row.account);
       else next.delete(id);
