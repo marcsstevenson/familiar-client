@@ -737,13 +737,27 @@ async fn events_move_to_another_calendar() {
             color: "auto".into(),
             owner: None,
         });
+    let mail_remote = env
+        .mock
+        .mailbox(KEY)
+        .add_message(Message::new(
+            "inbox",
+            "Dentist reminder",
+            EmailAddress::new("Clinic", "clinic@example.com"),
+            utc(now(&env) - 3600),
+        ))
+        .unwrap();
     env.start(policy());
     env.until("first sync", LIMIT, |e| e.settled(30)).await;
-    env.until("calendar", LIMIT, |e| {
+    env.until("calendar and email", LIMIT, |e| {
         e.reader()
-            .calendar_by_remote(e.account(), &family_remote)
+            .message_by_remote(e.account(), &mail_remote)
             .unwrap()
             .is_some()
+            && e.reader()
+                .calendar_by_remote(e.account(), &family_remote)
+                .unwrap()
+                .is_some()
     })
     .await;
     let family = env
@@ -752,6 +766,11 @@ async fn events_move_to_another_calendar() {
         .unwrap()
         .unwrap();
 
+    let mail = env
+        .reader()
+        .message_by_remote(env.account(), &mail_remote)
+        .unwrap()
+        .unwrap();
     // One event, with notes and a reminder, moves by purpose: the copy keeps
     // them, the original goes, and the local row keeps its ID.
     let d2 = day(&env, 2);
@@ -759,6 +778,7 @@ async fn events_move_to_another_calendar() {
         &env,
         CalAddInput {
             body: Some("Bring the card".into()),
+            from_mail: Some(mail.id.0),
             reminder: Some(45),
             location: Some("Main St".into()),
             ..base("Dentist", format!("{} 09:30", d2.format("%Y-%m-%d")))
@@ -812,6 +832,8 @@ async fn events_move_to_another_calendar() {
         Some("New Zealand Standard Time")
     );
     assert_eq!(mock_named(&env, "Dentist").len(), 1);
+    // The source email stays linked.
+    assert_eq!(env.reader().event_mail(&moved.data).unwrap(), Some(mail.id));
     // A later sync agrees: one copy, in Family Room.
     sync_now(&env).await;
     env.until("synced after the move", LIMIT, |e| {

@@ -740,6 +740,9 @@ impl OpRunner {
             Err(GraphError::NotFound(_)) => {}
             r => r?,
         }
+        let (from, copy_id) = (CalendarId(m.from_calendar), copy.id.clone());
+        self.w
+            .write(|tx| tx.move_event_mail((from, &original), (to.id, &copy_id)))?;
         match &m.series {
             Some(master) => {
                 // The new rows first, so a failed refresh leaves the old

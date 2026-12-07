@@ -282,6 +282,8 @@ pub struct EventMoveOp {
     /// The series master's server ID, to move the whole series.
     #[serde(default)]
     pub series: Option<String>,
+    /// Local ID of the calendar it comes from.
+    pub from_calendar: i64,
     /// Local ID of the calendar it goes to.
     pub to_calendar: i64,
     /// Server ID of the original (the series master's for a series), kept

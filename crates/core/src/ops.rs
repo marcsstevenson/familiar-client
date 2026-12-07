@@ -1563,6 +1563,7 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
                     event: e.id.0,
                     original: master.clone().unwrap_or_else(|| e.data.remote_id.clone()),
                     series: master,
+                    from_calendar: from.id.0,
                     to_calendar: to.id.0,
                     transaction_id: tid
                         .strip_prefix(LOCAL_REMOTE_PREFIX)
