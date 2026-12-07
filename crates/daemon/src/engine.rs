@@ -240,6 +240,9 @@ pub struct Engine {
     policy: Arc<SyncPolicy>,
     clock: Clock,
     shared: Arc<AccountShared>,
+    /// Wakes the account's op runner: a mail round can queue ops (a saved
+    /// Junk rule reporting a new message) that nothing else would announce.
+    ops_wake: Arc<Notify>,
     shutdown: watch::Receiver<bool>,
 
     tree_due: Option<Instant>,
@@ -271,6 +274,7 @@ impl Engine {
         policy: Arc<SyncPolicy>,
         clock: Clock,
         shared: Arc<AccountShared>,
+        ops_wake: Arc<Notify>,
         shutdown: watch::Receiver<bool>,
     ) -> Self {
         Self {
@@ -283,6 +287,7 @@ impl Engine {
             policy,
             clock,
             shared,
+            ops_wake,
             shutdown,
             tree_due: None,
             folders: HashMap::new(),
@@ -447,6 +452,7 @@ impl Engine {
         // 2. Gmail: the mailbox's change feed.
         if matches!(self.sync, MailSource::Gmail(_)) && self.mail_due <= now {
             self.gmail_round().await?;
+            self.ops_wake.notify_one();
             return Ok(Next::Now);
         }
 
@@ -461,6 +467,7 @@ impl Engine {
                 vec![due[0].remote.clone()]
             };
             self.sync_round(&batch).await?;
+            self.ops_wake.notify_one();
             return Ok(Next::Now);
         }
         if !self.first_sync_done
