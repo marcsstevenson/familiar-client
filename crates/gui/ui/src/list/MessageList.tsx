@@ -268,8 +268,9 @@ export function MessageList() {
     const r = i === null ? undefined : rowAt(i);
     const id = selectedMessage();
     setSelectedRow((prev) =>
-      r && r.id === id
-        ? { id: r.id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged, ids: rowIds(r) }
+      // Also when a new reply has become the conversation's newest message.
+      r && id !== null && rowIds(r).includes(id)
+        ? { id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged, ids: rowIds(r) }
         : prev && prev.id === id
           ? { ...prev, is_read: true }
           : null,

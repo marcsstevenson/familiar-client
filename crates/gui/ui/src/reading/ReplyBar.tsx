@@ -17,8 +17,11 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
   const i = await listIndexOf(m.id).catch(() => null);
   if (i !== null) {
     const [row] = await listRows(i, 1).catch(() => [] as Row[]);
-    // One message of the card, not the conversation its row may stand for.
-    if (row && row.id === m.id) return { ...row, members: [] };
+    if (row && row.id === m.id) {
+      // One message of the card, not the conversation its row may stand
+      // for: the row's flag is the conversation's, and an open card is read.
+      return row.members.length > 1 ? { ...row, members: [], is_flagged: m.is_flagged, is_read: true } : row;
+    }
   }
   const folder = m.folder.toLowerCase().replace(/\s+/g, "");
   return {
