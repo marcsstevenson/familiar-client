@@ -29,6 +29,7 @@ const SORTS: { value: Sort; label: string }[] = [
 export function MessageList() {
   let scroller!: HTMLDivElement;
   const [total, setTotal] = createSignal(0);
+  const [controlsOpen, setControlsOpen] = createSignal(false);
   const [scrollTop, setScrollTop] = createSignal(0);
   const [viewH, setViewH] = createSignal(600);
   const sort = () => preferences().sort ?? "newest";
@@ -493,11 +494,9 @@ export function MessageList() {
 
   return (
     <div class="message-list">
-      {/* Sort, Unread and the count show while the pointer is over the search
-          box (or they have focus), or while they aren't the defaults. */}
-      <div class="list-top" classList={{ "show-controls": unreadOnly() || sort() !== "newest" }}>
-      <SearchBar />
-      <div class="list-header">
+      <div class="list-top">
+      <SearchBar controlsOpen={controlsOpen()} toggleControls={() => setControlsOpen(open => !open)} />
+      <div class="list-header" id="mail-list-controls" hidden={!controlsOpen()}>
         <label class="list-control">
           <span class="visually-hidden">Sort by</span>
           <select

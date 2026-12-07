@@ -674,8 +674,16 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
   padding: 0 var(--space-4) var(--space-3);
   font-size: var(--text-sm);
 }
-.list-top:not(:hover, :focus-within, .show-controls) .list-header {
+.list-header[hidden] {
   display: none;
+}
+.list-controls-toggle {
+  display: grid;
+  place-items: center;
+  padding: 0 var(--space-3);
+}
+.list-controls-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
 }
 .list-control {
   display: flex;
@@ -1137,7 +1145,7 @@ button.link {
 }
 
 /* Hover: backgrounds ease in rather than snap, and controls that only show
-   on hover (sort and Unread over the list, a row's tick and bin, the trusted
+   on hover (a row's tick and bin, the trusted
    sender line) fade in. Selection stays instant. */
 .folder-item,
 .list-row,
