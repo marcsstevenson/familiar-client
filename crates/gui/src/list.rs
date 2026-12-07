@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use familiar_core::daemon::DaemonPaths;
 use familiar_core::{CommandError, ErrorKind};
-use familiar_store::{FolderId, Message, MessageId, Reader, SortText};
+use familiar_store::{FolderId, Message, MessageId, Reader, SortText, ThreadId};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter};
 
@@ -57,6 +57,20 @@ pub struct ViewSpec {
     /// reminder (`fam followup list`), soonest due first.
     #[serde(default)]
     pub followups: bool,
+    /// One row per conversation: the newest message of each conversation in
+    /// the folder stands for all of them. Only folder views sorted by date
+    /// are grouped; searches, Follow up and the text sorts list messages.
+    #[serde(default)]
+    pub conversations: bool,
+}
+
+impl ViewSpec {
+    fn grouped(&self) -> bool {
+        self.conversations
+            && self.query.is_none()
+            && !self.followups
+            && matches!(self.sort, Sort::Newest | Sort::Oldest)
+    }
 }
 
 /// The result of opening a view.
@@ -97,6 +111,9 @@ pub struct Row {
     snoozed_until: Option<i64>,
     /// When its follow-up reminder is due (Unix seconds), if it has one.
     follow_up_due: Option<i64>,
+    /// For a conversation's row: every message of it in this folder, this
+    /// one (the newest) included, newest first. Empty for a single message.
+    members: Vec<i64>,
 }
 
 /// The open view. One window, one list.
@@ -110,8 +127,20 @@ struct Inner {
     reader: Option<Reader>,
     searcher: Option<familiar_search::Searcher>,
     ids: Vec<MessageId>,
+    /// In a view grouped by conversation: the conversation each row stands
+    /// for, by position. Empty otherwise.
+    groups: Vec<Group>,
     mailbox: MailboxInfo,
     generation: u64,
+}
+
+/// A conversation's part in one folder.
+#[derive(Clone, Copy)]
+struct Group {
+    thread: ThreadId,
+    folder: FolderId,
+    /// Messages of the conversation in that folder.
+    count: i64,
 }
 
 #[derive(Default)]
@@ -187,6 +216,7 @@ impl Inner {
         let capped = ids.len() > MAX_SEARCH;
         ids.truncate(MAX_SEARCH);
         self.mailbox = reader.snapshot(mailbox_info).map_err(store_error)?;
+        self.groups = Vec::new();
         self.ids = ids;
         Ok(Opened {
             total: self.ids.len(),
@@ -207,6 +237,7 @@ impl Inner {
         let checked = familiar_core::commands::followup::check_all_at(&paths, now)?;
         let reader = self.reader()?;
         self.mailbox = reader.snapshot(mailbox_info).map_err(store_error)?;
+        self.groups = Vec::new();
         self.ids = checked
             .iter()
             .filter_map(|c| c.message.as_ref())
@@ -242,7 +273,7 @@ impl Lists {
         if spec.followups {
             return g.followups(spec.unread_only);
         }
-        let (ids, mailbox) = g
+        let (ids, groups, mailbox) = g
             .reader()?
             .snapshot(|r| {
                 let mailbox = mailbox_info(r)?;
@@ -256,10 +287,15 @@ impl Lists {
                 } else {
                     spec.folders.iter().map(|f| FolderId(*f)).collect()
                 };
-                Ok((sorted_ids(r, &selected, spec)?, mailbox))
+                if spec.grouped() {
+                    let (ids, groups) = conversation_rows(r, &selected, spec)?;
+                    return Ok((ids, groups, mailbox));
+                }
+                Ok((sorted_ids(r, &selected, spec)?, Vec::new(), mailbox))
             })
             .map_err(store_error)?;
         g.ids = ids;
+        g.groups = groups;
         g.mailbox = mailbox;
         Ok(Opened {
             total: g.ids.len(),
@@ -281,6 +317,20 @@ impl Lists {
         let want = g.ids[start..end].to_vec();
         let found = g.reader()?.messages_by_ids(&want).map_err(store_error)?;
         let mut by_id: HashMap<MessageId, Message> = found.into_iter().map(|m| (m.id, m)).collect();
+        // The other messages of each conversation on the page, newest first.
+        let mut members: HashMap<MessageId, Vec<Message>> = HashMap::new();
+        let groups: Vec<Group> = g.groups.get(start..end).unwrap_or_default().to_vec();
+        for (id, group) in want.iter().zip(&groups) {
+            if group.count < 2 {
+                continue;
+            }
+            let mut all = g.reader()?.thread(group.thread).map_err(store_error)?;
+            all.retain(|m| m.folder == group.folder || m.id == *id);
+            all.reverse();
+            if all.len() > 1 {
+                members.insert(*id, all);
+            }
+        }
         // Few at a time, so all of them.
         let snoozes: HashMap<MessageId, i64> = g
             .reader()?
@@ -302,7 +352,25 @@ impl Lists {
         Ok(want
             .iter()
             .filter_map(|id| by_id.remove(id))
-            .map(|m| {
+            .map(|mut m| {
+                let thread = members.remove(&m.id).unwrap_or_default();
+                // The row speaks for the whole conversation: everyone who
+                // wrote, oldest first, unread or flagged if any message is.
+                let mut senders: Vec<&str> = Vec::new();
+                for t in thread.iter().rev() {
+                    let name = if t.from.name.is_empty() {
+                        t.from.addr.as_str()
+                    } else {
+                        t.from.name.as_str()
+                    };
+                    if !senders.contains(&name) {
+                        senders.push(name);
+                    }
+                }
+                let senders = senders.join("; ");
+                m.is_read = m.is_read && thread.iter().all(|t| t.is_read);
+                m.is_flagged = m.is_flagged || thread.iter().any(|t| t.is_flagged);
+                m.has_attachments = m.has_attachments || thread.iter().any(|t| t.has_attachments);
                 let account = g
                     .mailbox
                     .accounts
@@ -330,7 +398,9 @@ impl Lists {
                     id: m.id.0,
                     account,
                     from_addr: m.from.addr.clone(),
-                    from: if m.from.name.is_empty() {
+                    from: if !senders.is_empty() {
+                        senders
+                    } else if m.from.name.is_empty() {
                         m.from.addr
                     } else {
                         m.from.name
@@ -347,16 +417,64 @@ impl Lists {
                     spam_warning,
                     snoozed_until: snoozes.get(&m.id).copied(),
                     follow_up_due,
+                    members: thread.iter().map(|t| t.id.0).collect(),
                 }
             })
             .collect())
     }
 
     /// The position of message `id` in the open view.
+    ///
+    /// In a view grouped by conversation, an older message of a conversation
+    /// is at its conversation's row.
     pub fn index_of(&self, id: i64) -> Option<usize> {
-        let g = self.inner.lock().ok()?;
-        g.ids.iter().position(|m| m.0 == id)
+        let mut g = self.inner.lock().ok()?;
+        if let Some(at) = g.ids.iter().position(|m| m.0 == id) {
+            return Some(at);
+        }
+        if g.groups.is_empty() {
+            return None;
+        }
+        let found = g.reader().ok()?.messages_by_ids(&[MessageId(id)]).ok()?;
+        let m = found.first()?;
+        g.groups
+            .iter()
+            .position(|group| group.thread == m.thread && group.folder == m.folder)
     }
+}
+
+/// A view grouped by conversation: the newest message of each conversation
+/// in `folders`, in display order, and the conversation of each.
+fn conversation_rows(
+    r: &Reader,
+    folders: &[FolderId],
+    spec: &ViewSpec,
+) -> familiar_store::Result<(Vec<MessageId>, Vec<Group>)> {
+    let mut rows = Vec::new();
+    for f in folders {
+        for t in r.all_threads(*f)? {
+            if !spec.unread_only || t.unread_count > 0 {
+                rows.push(t);
+            }
+        }
+    }
+    rows.sort_unstable_by_key(|t| std::cmp::Reverse((t.last_received_at, t.last_message)));
+    // A message in two of the folders (two Gmail labels) is listed once.
+    rows.dedup_by_key(|t| t.last_message);
+    if spec.sort == Sort::Oldest {
+        rows.reverse();
+    }
+    Ok(rows
+        .into_iter()
+        .map(|t| {
+            let group = Group {
+                thread: t.thread,
+                folder: t.folder,
+                count: t.message_count,
+            };
+            (t.last_message, group)
+        })
+        .unzip())
 }
 
 /// The view's IDs in display order.
@@ -471,6 +589,7 @@ mod tests {
                 generation: 0,
                 query: None,
                 followups: false,
+                conversations: false,
             };
             sorted_ids(&r, &[f], &spec).unwrap()
         };
@@ -479,5 +598,90 @@ mod tests {
         assert_eq!(order(Sort::Oldest), [bea, al, cy]);
         assert_eq!(order(Sort::From), [al, bea, cy]);
         assert_eq!(order(Sort::Subject), [al, cy, bea]);
+    }
+
+    #[test]
+    fn conversations_take_one_row_each() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut w = Writer::open(dir.path()).unwrap();
+        let (inbox, ids) = w
+            .write(|tx| {
+                let a = tx.upsert_account(&NewAccount {
+                    key: "home".into(),
+                    email: "home@example.com".into(),
+                    ..Default::default()
+                })?;
+                let folder = |name: &str| {
+                    tx.upsert_folder(&NewFolder {
+                        account: a,
+                        remote_id: name.into(),
+                        name: name.into(),
+                        ..Default::default()
+                    })
+                };
+                let inbox = folder("inbox")?;
+                let sent = folder("sent")?;
+                // (conversation, folder, sender, read)
+                let mail = [
+                    ("trip", inbox, "Ana", true),
+                    ("solo", inbox, "Bo", true),
+                    ("trip", sent, "Me", true),
+                    ("trip", inbox, "Cy", false),
+                    ("trip", inbox, "Ana", true),
+                ];
+                let mut ids = Vec::new();
+                for (i, (conversation, folder, from, is_read)) in mail.into_iter().enumerate() {
+                    ids.push(tx.upsert_message(&NewMessage {
+                        account: a,
+                        folder,
+                        remote_id: format!("m{i}"),
+                        conversation_id: conversation.into(),
+                        from: Address {
+                            name: from.into(),
+                            addr: format!("{from}@example.com"),
+                        },
+                        received_at: 100 + i as i64,
+                        is_read,
+                        ..Default::default()
+                    })?);
+                }
+                Ok((inbox, ids))
+            })
+            .unwrap();
+        let mut spec = ViewSpec {
+            folders: vec![inbox.0],
+            unread_only: false,
+            sort: Sort::Newest,
+            generation: 0,
+            query: None,
+            followups: false,
+            conversations: true,
+        };
+        let r = Reader::open(dir.path()).unwrap();
+        let (heads, groups) = conversation_rows(&r, &[inbox], &spec).unwrap();
+        // The newest Inbox message of each conversation, newest first.
+        assert_eq!(heads, [ids[4], ids[1]]);
+        spec.unread_only = true;
+        assert_eq!(conversation_rows(&r, &[inbox], &spec).unwrap().0, [ids[4]]);
+        spec.sort = Sort::Subject;
+        assert!(!spec.grouped());
+
+        let lists = Lists::default();
+        {
+            let mut g = lists.inner.lock().unwrap();
+            g.reader = Some(r);
+            g.ids = heads;
+            g.groups = groups;
+        }
+        let rows = lists.rows(0, 10).unwrap();
+        // The row stands for the Inbox messages only, not the reply in Sent.
+        assert_eq!(rows[0].members, [ids[4].0, ids[3].0, ids[0].0]);
+        assert_eq!(rows[0].from, "Ana; Cy");
+        assert!(!rows[0].is_read);
+        assert!(rows[1].members.is_empty());
+        assert_eq!(rows[1].from, "Bo");
+        // An older message is found at its conversation's row.
+        assert_eq!(lists.index_of(ids[0].0), Some(0));
+        assert_eq!(lists.index_of(ids[2].0), None);
     }
 }

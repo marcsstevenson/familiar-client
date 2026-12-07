@@ -6,7 +6,7 @@ import { isCommandError, run } from "../api";
 import { firstSyncRunning, onlineHits, selectedFolderName, countLabel, deleteMessages, deletesForGood, followUpView, leavingRows, listNav, multiPicked, notify, picked, pickedMessages, processMessage, processedFolders, setDragged, setPicked, searchQuery, selectedFolder, selectedMessage, selectedRow, setSelectedMessage, setSelectedRow } from "../state";
 import { OnlineHits, SearchBar, serverSearch } from "./SearchBar";
 import { mouseTip } from "../onboarding/getStarted";
-import { type Row, type Sort, listIndexOf, listOpen, listRows, onStoreChanged } from "./api";
+import { type Row, type Sort, listIndexOf, listOpen, listRows, onStoreChanged, rowIds } from "./api";
 import { shortDate, snoozeLabel } from "./format";
 import { MessageMenu } from "./MessageMenu";
 import { errorText, openReader } from "../reading/api";
@@ -34,6 +34,13 @@ export function MessageList() {
   const [viewH, setViewH] = createSignal(600);
   const sort = () => preferences().sort ?? "newest";
   const unreadOnly = () => preferences().unread_only ?? false;
+  // Kept on this device only: a new key in config.toml would stop an older
+  // famd or fam from reading the file.
+  const [conversations, setConversations] = createSignal(localStorage.getItem("familiar.conversations") !== "off");
+  const chooseConversations = (on: boolean) => {
+    localStorage.setItem("familiar.conversations", on ? "on" : "off");
+    setConversations(on);
+  };
   let initialTop = readSession<number>("listTop");
   function restoreTop(top: number) {
     if (!scroller.clientHeight) {
@@ -85,7 +92,10 @@ export function MessageList() {
       row: { ...row },
       x: keyboard && r ? r.left + 24 : e.clientX,
       y: keyboard && r ? r.bottom : e.clientY,
-      multi: multiPicked() ? { ids: pickedMessages().ids, accounts: [...new Set(picked().values())] } : undefined,
+      // A conversation's row has the menu of a selection: all its messages.
+      multi: multiPicked()
+        ? { ids: pickedMessages().ids, accounts: [...new Set(picked().values())] }
+        : row.members.length > 1 ? { ids: rowIds(row), accounts: [row.account] } : undefined,
     });
   };
 
@@ -138,6 +148,7 @@ export function MessageList() {
         sort: sort(),
         query: searchQuery(),
         followups: followUpView(),
+        conversations: conversations(),
       });
       const n = opened.total;
       if (g !== gen) return;
@@ -247,7 +258,7 @@ export function MessageList() {
     return out;
   };
 
-  createEffect(on([selectedFolder, sort, unreadOnly, searchQuery, followUpView], () => void reopen(false)));
+  createEffect(on([selectedFolder, sort, unreadOnly, searchQuery, followUpView, conversations], () => void reopen(false)));
 
   // The selected row's flags, for actions such as "mark unread". A selected
   // message whose row has left the view (the Unread filter, once opening it
@@ -258,7 +269,7 @@ export function MessageList() {
     const id = selectedMessage();
     setSelectedRow((prev) =>
       r && r.id === id
-        ? { id: r.id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged }
+        ? { id: r.id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged, ids: rowIds(r) }
         : prev && prev.id === id
           ? { ...prev, is_read: true }
           : null,
@@ -369,8 +380,10 @@ export function MessageList() {
   /** Sets the multiple selection to `next`, with the cursor on row `cursor`.
    * One message left opens it (stays picked with `keepOne`, for the tick
    * box); none closes the reading pane. */
-  function applyPicked(next: Map<number, string>, cursor: number, keepOne = false) {
-    if (next.size >= 2 || (keepOne && next.size === 1)) {
+  function applyPicked(next: Map<number, string>, cursor: number, keepOne = false, only1?: Row) {
+    // The messages of a single conversation's row count as one.
+    const single = next.size === 1 || (only1 !== undefined && next.size === rowIds(only1).length && next.has(only1.id));
+    if ((next.size >= 2 && !single) || (keepOne && next.size >= 1)) {
       setPicked(next);
       setSelectedMessage(null);
       setSelIndex(cursor);
@@ -378,7 +391,7 @@ export function MessageList() {
       scrollIntoView(cursor);
       return;
     }
-    const only = [...next.keys()][0];
+    const only = only1 && next.has(only1.id) ? only1.id : [...next.keys()][0];
     const keep = anchor;
     if (only !== undefined && rowAt(cursor)?.id === only) select(cursor);
     else {
@@ -392,7 +405,16 @@ export function MessageList() {
   function pickedOrOpen(): Map<number, string> {
     if (picked().size > 0) return new Map(picked());
     const open = selectedRow();
-    return open && open.id === selectedMessage() ? new Map([[open.id, open.account]]) : new Map();
+    return open && open.id === selectedMessage() ? new Map(open.ids.map(id => [id, open.account])) : new Map();
+  }
+
+  /** Picks every message of `row`, or unpicks them if it is picked. */
+  function flip(next: Map<number, string>, row: Row) {
+    const on = !next.has(row.id);
+    for (const id of rowIds(row)) {
+      if (on) next.set(id, row.account);
+      else next.delete(id);
+    }
   }
 
   /** Ctrl+click: adds row `i` to the selection, or takes it out. */
@@ -400,10 +422,10 @@ export function MessageList() {
     const row = rowAt(i);
     if (!row) return;
     const next = pickedOrOpen();
-    if (next.has(row.id)) next.delete(row.id);
-    else next.set(row.id, row.account);
+    flip(next, row);
     anchor = i;
-    applyPicked(next, i);
+    // One conversation alone opens, as one message does.
+    applyPicked(next, i, false, row);
   }
 
   /** The tick box: picks row `i` or unpicks it. Unlike Ctrl+click, the open
@@ -412,8 +434,7 @@ export function MessageList() {
     const row = rowAt(i);
     if (!row) return;
     const next = new Map(picked());
-    if (next.has(row.id)) next.delete(row.id);
-    else next.set(row.id, row.account);
+    flip(next, row);
     anchor = i;
     applyPicked(next, i, true);
   }
@@ -446,9 +467,9 @@ export function MessageList() {
     const next = add ? pickedOrOpen() : new Map<number, string>();
     for (let k = lo; k <= hi; k++) {
       const r = rowAt(k);
-      if (r) next.set(r.id, r.account);
+      if (r) for (const id of rowIds(r)) next.set(id, r.account);
     }
-    applyPicked(next, cursor);
+    applyPicked(next, cursor, false, lo === hi ? rowAt(lo) : undefined);
   }
 
   /** A press on row `i`: opens it, or with Ctrl or Shift changes the selection. */
@@ -507,6 +528,14 @@ export function MessageList() {
           >
             <For each={SORTS}>{(s) => <option value={s.value}>{s.label}</option>}</For>
           </select>
+        </label>
+        <label class="list-control" title="Show each conversation as one row, newest message on top">
+          <input
+            type="checkbox"
+            checked={conversations()}
+            onChange={(e) => chooseConversations(e.currentTarget.checked)}
+          />
+          Conversations
         </label>
         <label class="list-control">
           <input
@@ -622,7 +651,7 @@ function ListRow(props: {
         if (!r || !e.dataTransfer) return;
         e.dataTransfer.effectAllowed = "move";
         // Dragging a picked row takes the whole multiple selection.
-        const all = props.multi && props.selected ? pickedMessages() : { ids: [r.id], account: r.account };
+        const all = props.multi && props.selected ? pickedMessages() : { ids: rowIds(r), account: r.account };
         e.dataTransfer.setData("text/plain", all.ids.length > 1 ? countLabel(all.ids.length) : r.subject);
         setDragged(all);
       }}
@@ -633,6 +662,9 @@ function ListRow(props: {
           <>
             <div class="row-line">
               <span class="row-from">{r().from}</span>
+              <Show when={r().members.length > 1}>
+                <span class="row-count" title={`${r().members.length} messages in this conversation`}>{r().members.length}</span>
+              </Show>
               <Show when={r().has_attachments}>
                 <span class="row-icon" title="Has attachments" aria-label="Has attachments">📎</span>
               </Show>
@@ -702,7 +734,7 @@ function ListRow(props: {
                   onMouseDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    void processMessage(r().id, r().account);
+                    void processMessage(rowIds(r()), r().account);
                   }}
                 >
                   ✓
@@ -716,7 +748,7 @@ function ListRow(props: {
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => {
                 e.stopPropagation();
-                deleteMessages([r().id]);
+                deleteMessages(rowIds(r()));
               }}
             >
               🗑

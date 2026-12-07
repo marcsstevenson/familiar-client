@@ -13,6 +13,8 @@ export type ViewSpec = {
   query: string | null;
   /** The Follow up view instead of folders. */
   followups?: boolean;
+  /** One row per conversation (folder views sorted by date only). */
+  conversations?: boolean;
 };
 
 export type Row = {
@@ -37,7 +39,13 @@ export type Row = {
   snoozed_until: number | null;
   /** When its follow-up reminder is due (Unix seconds), if it has one. */
   follow_up_due: number | null;
+  /** For a conversation's row: every message of it in this folder, this one
+   * (the newest) included. Empty for a single message. */
+  members: number[];
 };
+
+/** The messages an action on `row` works on: the whole conversation. */
+export const rowIds = (row: Pick<Row, "id" | "members">): number[] => (row.members.length > 1 ? row.members : [row.id]);
 
 // Each open is numbered, so Rust can ignore an older open that takes its lock late.
 let generation = 0;

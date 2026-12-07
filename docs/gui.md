@@ -37,7 +37,7 @@ The splitters between the panes drag to resize (arrow keys when focused, double-
 
 The list is virtualised. Rust (`src/list.rs`) holds the sorted message IDs of the open view, and the front end asks for the rows on screen by position:
 
-- `list_open(spec)` reads and sorts the IDs for `{ folders, unread_only, sort }` (`sort` is `newest`, `oldest`, `from` or `subject`; empty `folders` means all inboxes) and returns the total.
+- `list_open(spec)` reads and sorts the IDs for `{ folders, unread_only, sort, conversations }` (`sort` is `newest`, `oldest`, `from` or `subject`; empty `folders` means all inboxes) and returns the total.
 - `list_rows(start, count)` returns up to 500 rows of the open view.
 - `list_index_of(id)` finds a message's position, to keep the selection after a refresh.
 

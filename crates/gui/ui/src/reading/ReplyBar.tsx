@@ -17,7 +17,8 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
   const i = await listIndexOf(m.id).catch(() => null);
   if (i !== null) {
     const [row] = await listRows(i, 1).catch(() => [] as Row[]);
-    if (row && row.id === m.id) return row;
+    // One message of the card, not the conversation its row may stand for.
+    if (row && row.id === m.id) return { ...row, members: [] };
   }
   const folder = m.folder.toLowerCase().replace(/\s+/g, "");
   return {
@@ -37,6 +38,7 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
     spam_warning: null,
     snoozed_until: null,
     follow_up_due: null,
+    members: [],
   };
 }
 

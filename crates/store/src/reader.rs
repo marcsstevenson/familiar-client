@@ -140,6 +140,12 @@ impl Reader {
         query::folder_threads(&self.conn, folder, after, limit)
     }
 
+    /// Every conversation of a folder, in no particular order. For a caller
+    /// that wants them all and sorts them itself, such as the desktop list.
+    pub fn all_threads(&self, folder: FolderId) -> Result<Vec<FolderThread>> {
+        query::folder_threads_unordered(&self.conn, folder)
+    }
+
     /// Every message of a conversation, in all folders, oldest first.
     pub fn thread(&self, thread: ThreadId) -> Result<Vec<Message>> {
         query::thread_messages(&self.conn, thread)
