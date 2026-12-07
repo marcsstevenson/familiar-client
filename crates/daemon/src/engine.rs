@@ -15,7 +15,8 @@
 //!    in one call (so a move between them settles locally): Inbox every
 //!    `inbox_interval` (30 s), the rest every `folder_interval` (5 min).
 //!    Sent Items is polled with Inbox, so mail sent from another client
-//!    (Outlook, a phone) shows up as quickly as mail received.
+//!    (Outlook, a phone) shows up as quickly as mail received, and a send
+//!    from Familiar makes it due [`SENT_SETTLE`] after the server takes it.
 //! 3. **Bodies for the window**, newest first, `body_batch` at a time, after
 //!    any round that brought new or changed mail.
 //! 4. **Ageing**, at start and every `ageing_interval` (1 h): bodies that
@@ -77,6 +78,10 @@ fn account_wide(e: &GraphError) -> bool {
 /// How long a done op stays in the queue before ageing deletes it.
 const DONE_OP_RETENTION_SECS: i64 = 7 * 86_400;
 
+/// How long after a send Sent Items is polled: Graph files the sent copy
+/// a moment after it accepts the send.
+pub const SENT_SETTLE: Duration = Duration::from_secs(3);
+
 /// Sync state row for an account's contacts.
 pub const CONTACTS_RESOURCE: &str = "contacts";
 
@@ -91,6 +96,8 @@ pub struct AccountShared {
     pub wake: Notify,
     /// Set by `sync.now`: everything is due.
     pub force: AtomicBool,
+    /// Set after a send: Sent Items is due shortly.
+    sent: AtomicBool,
     /// `sync.now` requests so far; each one's number is its ticket.
     requested: AtomicU64,
     /// The highest ticket whose round has finished and gone idle.
@@ -114,6 +121,7 @@ impl AccountShared {
             contacts_lock: tokio::sync::Mutex::new(()),
             wake: Notify::new(),
             force: AtomicBool::new(false),
+            sent: AtomicBool::new(false),
             requested: AtomicU64::new(0),
             served: AtomicU64::new(0),
         }
@@ -136,6 +144,12 @@ impl AccountShared {
         self.force.store(true, Ordering::SeqCst);
         self.wake.notify_one();
         ticket
+    }
+
+    /// Called after a send lands: Sent Items is polled [`SENT_SETTLE`] later.
+    pub fn sent_mail(&self) {
+        self.sent.store(true, Ordering::SeqCst);
+        self.wake.notify_one();
     }
 
     /// Whether the engine has gone idle after a round that started after
@@ -170,8 +184,8 @@ enum Next {
 struct FolderPlan {
     remote: String,
     is_inbox: bool,
-    /// Polled every `inbox_interval` rather than `folder_interval`.
-    fast: bool,
+    /// Sent Items: polled every `inbox_interval` like Inbox, and soon after a send.
+    is_sent: bool,
     rank: u8,
     due: Instant,
     /// A delta round has finished for it (this run or before).
@@ -329,6 +343,12 @@ impl Engine {
                 self.mail_due = now;
                 for f in self.folders.values_mut() {
                     f.due = now;
+                }
+            }
+            if self.shared.sent.swap(false, Ordering::SeqCst) {
+                let at = Instant::now() + SENT_SETTLE;
+                for f in self.folders.values_mut().filter(|f| f.is_sent) {
+                    f.due = f.due.min(at);
                 }
             }
             let wait_until = match self.step().await {
@@ -566,7 +586,7 @@ impl Engine {
                     FolderPlan {
                         remote: f.remote_id.clone(),
                         is_inbox: f.well_known.as_deref() == Some("inbox"),
-                        fast: matches!(f.well_known.as_deref(), Some("inbox" | "sentitems")),
+                        is_sent: f.well_known.as_deref() == Some("sentitems"),
                         rank: first_sync_rank(f),
                         due: now,
                         synced,
@@ -652,7 +672,7 @@ impl Engine {
             if let Some(p) = self.folders.get_mut(remote) {
                 p.synced = true;
                 p.due = now
-                    + if p.fast {
+                    + if p.is_inbox || p.is_sent {
                         self.policy.inbox_interval
                     } else {
                         self.policy.folder_interval

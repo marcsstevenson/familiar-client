@@ -26,7 +26,7 @@ For each account, one task works through these steps, re-checking what is due be
 
 1. **Folder tree** by delta, at start and every 5 minutes.
 2. **First sync: headers for all history.** One folder at a time: Inbox first (one page of its newest headers is stored before its delta round, so new mail shows at once), then Sent Items, Drafts, Archive, other folders, and Deleted Items and Junk last. Each folder's delta round lists every message without bodies. An interrupted round resumes from its saved `nextLink`. When every folder has finished a round, the first sync is recorded and `fam sync status` stops saying `(first sync)`.
-3. **Polling.** Inbox and Sent Items every 30 seconds (so mail sent from Outlook or a phone appears quickly), every other folder every 5 minutes, all due folders in one call so a move between them is applied locally. Changes come from each folder's saved delta link.
+3. **Polling.** Inbox and Sent Items every 30 seconds (so mail sent from Outlook or a phone appears quickly; a send from Familiar polls Sent Items 3 seconds after the server accepts it), every other folder every 5 minutes, all due folders in one call so a move between them is applied locally. Changes come from each folder's saved delta link.
 4. **Bodies for the window**, newest first, 64 at a time, after any round that brought new or changed mail.
 5. **Ageing**, at start and hourly: bodies older than the window are dropped unless pinned or cached, headers older than `sync.headers` are pruned (when it isn't `all`), the cache is trimmed to `sync.cache_limit`, and body files nothing refers to are deleted.
 

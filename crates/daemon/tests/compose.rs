@@ -479,3 +479,47 @@ async fn send_later_sets_the_deferred_send_time() {
         .expect("send");
     assert!(patch < send_post);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_send_refreshes_sent_items_soon() {
+    let mut env = Env::new(40).await;
+    // Folders would not be polled again for an hour.
+    env.start(SyncPolicy {
+        inbox_interval: Duration::from_secs(3600),
+        folder_interval: Duration::from_secs(3600),
+        ..policy()
+    });
+    env.until("first sync", LIMIT, |e| e.settled(30)).await;
+    let out = compose(
+        &env,
+        ComposeArgs {
+            to: vec![format!("Me <{ME}>")],
+            subject: Some("Familiar Test sent refresh".into()),
+            body: Some("Hi".into()),
+            ..ComposeArgs::default()
+        },
+        None,
+        waiting(),
+    )
+    .await
+    .unwrap();
+    let draft = draft_id(&out);
+    let p = env.paths.clone();
+    blocking(move || send_at(&p, draft, true, false, None, &settings(), &waiting()))
+        .await
+        .unwrap();
+    env.until("sent copy in Sent Items", Duration::from_secs(15), |e| {
+        let r = e.reader();
+        let sent = r
+            .folders(e.account())
+            .unwrap()
+            .into_iter()
+            .find(|f| f.well_known.as_deref() == Some("sentitems"))
+            .unwrap();
+        r.messages(sent.id, None, 50)
+            .unwrap()
+            .iter()
+            .any(|m| m.subject == "Familiar Test sent refresh")
+    })
+    .await;
+}
