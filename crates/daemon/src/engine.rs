@@ -14,6 +14,8 @@
 //!    ([`FIRST_SYNC_RESOURCE`]). After that, due folders are polled together
 //!    in one call (so a move between them settles locally): Inbox every
 //!    `inbox_interval` (30 s), the rest every `folder_interval` (5 min).
+//!    Sent Items is polled with Inbox, so mail sent from another client
+//!    (Outlook, a phone) shows up as quickly as mail received.
 //! 3. **Bodies for the window**, newest first, `body_batch` at a time, after
 //!    any round that brought new or changed mail.
 //! 4. **Ageing**, at start and every `ageing_interval` (1 h): bodies that
@@ -168,6 +170,8 @@ enum Next {
 struct FolderPlan {
     remote: String,
     is_inbox: bool,
+    /// Polled every `inbox_interval` rather than `folder_interval`.
+    fast: bool,
     rank: u8,
     due: Instant,
     /// A delta round has finished for it (this run or before).
@@ -562,6 +566,7 @@ impl Engine {
                     FolderPlan {
                         remote: f.remote_id.clone(),
                         is_inbox: f.well_known.as_deref() == Some("inbox"),
+                        fast: matches!(f.well_known.as_deref(), Some("inbox" | "sentitems")),
                         rank: first_sync_rank(f),
                         due: now,
                         synced,
@@ -647,7 +652,7 @@ impl Engine {
             if let Some(p) = self.folders.get_mut(remote) {
                 p.synced = true;
                 p.due = now
-                    + if p.is_inbox {
+                    + if p.fast {
                         self.policy.inbox_interval
                     } else {
                         self.policy.folder_interval
