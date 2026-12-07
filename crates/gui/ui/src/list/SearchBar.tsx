@@ -10,7 +10,7 @@ export const searchFocus = { focus: (): void => {} };
 /** Asks the server too for the current search, as the "Server too" button does. */
 export const serverSearch = { run: (): void => {} };
 
-export function SearchBar() {
+export function SearchBar(props: { controlsOpen: boolean; toggleControls: () => void }) {
   let input!: HTMLInputElement;
   const [text, setText] = createSignal("");
   const [busy, setBusy] = createSignal(false);
@@ -78,6 +78,19 @@ export function SearchBar() {
           }
         }}
       />
+      <button
+        type="button"
+        class="list-controls-toggle"
+        aria-label="Mail list options"
+        title="Mail list options"
+        aria-expanded={props.controlsOpen}
+        aria-controls="mail-list-controls"
+        onClick={props.toggleControls}
+      >
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16">
+          <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        </svg>
+      </button>
       <Show when={searchQuery()}>
         <button type="button" class="search-server" disabled={busy()} onClick={searchServer}>
           {busy() ? "Searching…" : onlineHits() ? "Server searched" : "Server too"}
