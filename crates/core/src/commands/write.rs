@@ -404,6 +404,8 @@ pub struct MailReportInput {
     /// Report them as not junk, moving them from Junk Email to the Inbox.
     #[serde(default)]
     pub not_junk: bool,
+    /// Also report future Junk mail from this address or @domain on this account.
+    pub remember: Option<String>,
     /// Only show what would change.
     #[serde(default)]
     pub dry_run: bool,
@@ -441,6 +443,7 @@ impl Command for MailReport {
             WriteRequest::Report {
                 messages: i.messages,
                 report,
+                remember: i.remember,
             },
             i.dry_run,
             i.wait,

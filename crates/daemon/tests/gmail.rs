@@ -179,6 +179,52 @@ impl Env {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn permanent_report_only_trashes_matching_spam() {
+    let env = Env::start().await;
+    env.first_sync().await;
+    let mailbox = env.mock.mailbox("default");
+    let deliver = |address: &str, folder: &str| {
+        mailbox
+            .add_message(
+                familiar_mock_gmail::Message::new(address, "me@gmail.com", "test", "")
+                    .labels(&[folder, "UNREAD"]),
+            )
+            .unwrap()
+    };
+    let seed = deliver("first@example.test", "SPAM");
+    env.until("seed sender", |e| e.message(&seed).is_some())
+        .await;
+    env.write_ok(WriteRequest::Report {
+        messages: vec![env.id(&seed)],
+        report: Report::Phishing,
+        remember: Some("@example.test".into()),
+    })
+    .await;
+
+    let inbox = deliver("other@example.test", "INBOX");
+    let junk = deliver("other@EXAMPLE.test", "SPAM");
+    let unrelated = deliver("first@sub.example.test", "SPAM");
+    env.until("matching Spam marked read and trashed", |e| {
+        let labels = e.labels(&junk);
+        labels.iter().any(|l| l == "TRASH")
+            && !labels.iter().any(|l| l == "UNREAD")
+            && e.message(&unrelated).is_some()
+    })
+    .await;
+    assert_eq!(env.folders_of(&inbox), ["All Mail", "Inbox"]);
+    assert!(!env.message(&inbox).unwrap().is_read);
+    assert_eq!(env.folders_of(&unrelated), ["Spam"]);
+    assert!(!env.message(&unrelated).unwrap().is_read);
+
+    mailbox.modify(&inbox, &["SPAM"], &["INBOX"]).unwrap();
+    env.until("existing message entering Spam", |e| {
+        let labels = e.labels(&inbox);
+        labels.iter().any(|l| l == "TRASH") && !labels.iter().any(|l| l == "UNREAD")
+    })
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_gmail_account_syncs_through_famd() {
     let env = Env::start().await;
     env.until("the Google calendar and its events", |e| {
@@ -323,6 +369,7 @@ async fn gmail_writes_change_labels() {
     env.write_ok(WriteRequest::Report {
         messages: vec![env.id("msg-acme-3")],
         report: Report::Junk,
+        remember: None,
     })
     .await;
     let l = env.labels("msg-acme-3");

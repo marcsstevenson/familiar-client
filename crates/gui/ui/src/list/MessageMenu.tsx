@@ -3,6 +3,7 @@
 // report` for the reports), so it goes through the op queue and works offline.
 import { For, Show, createSignal, onMount } from "solid-js";
 import { isCommandError, run } from "../api";
+import { PermanentReportDialog } from "../spam/PermanentReportDialog";
 import { keyFor } from "../actions/registry";
 import { mouseTip } from "../onboarding/getStarted";
 import { countLabel, deleteMessages, deletesForGood, followUpView, notify, removeFromList, searchQuery, setMovePicker, setSpamDialog, spamSettings } from "../state";
@@ -52,6 +53,7 @@ export function MessageMenu(props: {
     void removeFromList(ids, counted(label), job);
   }
 
+  const [permanentReport, setPermanentReport] = createSignal(false);
   const inFollowUp = () => followUpView() && searchQuery() === null;
 
   function removeFollowUp() {
@@ -83,6 +85,11 @@ export function MessageMenu(props: {
   };
 
   return (
+    <Show when={!permanentReport()} fallback={
+      <PermanentReportDialog row={row} onClose={props.onClose}
+        onConfirm={(remember, phishing) => leave("Permanent report saved", () =>
+          run("mail.report", { messages: ids, remember, phishing }))} />
+    }>
     <div
       class="folder-menu-backdrop"
       role="dialog"
@@ -266,8 +273,12 @@ export function MessageMenu(props: {
         >
           Report phishing (scam)
         </button>
+        <Show when={!multi && row.from_addr?.includes("@") && !row.is_draft}>
+          <button role="menuitem" onClick={() => setPermanentReport(true)}>Always report spam or phishing…</button>
+        </Show>
       </div>
     </div>
+    </Show>
   );
 }
 

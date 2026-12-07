@@ -607,6 +607,33 @@ impl WriteTx<'_> {
         Ok(id)
     }
 
+    /// Save a confirmed sender address or @domain for this account.
+    pub fn save_junk_rule(&self, account: AccountId, target: &str, phishing: bool) -> Result<()> {
+        self.tx.execute(
+            "INSERT INTO junk_report_rules(account_id, target, phishing) VALUES (?1, ?2, ?3)
+             ON CONFLICT(account_id, target) DO UPDATE SET phishing = excluded.phishing",
+            params![account, target, phishing],
+        )?;
+        Ok(())
+    }
+
+    /// Look up the report type, preferring an exact address over its domain.
+    pub fn junk_rule(
+        &self,
+        account: AccountId,
+        address: &str,
+        domain_target: &str,
+    ) -> Result<Option<bool>> {
+        use rusqlite::OptionalExtension;
+        let mut stmt = self.tx.prepare_cached(
+            "SELECT phishing FROM junk_report_rules WHERE account_id = ?1 AND target IN (?2, ?3)
+             ORDER BY (target = ?2) DESC LIMIT 1",
+        )?;
+        Ok(stmt
+            .query_row(params![account, address, domain_target], |row| row.get(0))
+            .optional()?)
+    }
+
     /// Sets a message's read state.
     pub fn set_read(&self, id: MessageId, is_read: bool) -> Result<()> {
         let n = self.tx.execute(

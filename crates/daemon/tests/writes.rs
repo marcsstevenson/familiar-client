@@ -539,6 +539,7 @@ async fn report_moves_to_junk_and_back_through_beta_report_message() {
     let report = |id: i64, report: Report| WriteRequest::Report {
         messages: vec![id],
         report,
+        remember: None,
     };
 
     // Not junk only makes sense in Junk Email.

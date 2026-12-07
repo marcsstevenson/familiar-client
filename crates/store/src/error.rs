@@ -65,6 +65,10 @@ pub enum Error {
     #[error("{0} not found")]
     NotFound(String),
 
+    /// A saved junk rule could not queue its provider operations.
+    #[error("cannot queue junk report for message {0}: {1}")]
+    JunkReport(i64, String),
+
     /// The caller rolled its transaction back on purpose.
     #[error("transaction rolled back")]
     Aborted,

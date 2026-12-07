@@ -917,6 +917,7 @@ Reports messages to the mail provider as junk (the default), phishing (--phishin
 - `MESSAGES` (required, repeatable): Local message IDs.
 - `--not-junk`: Report them as not junk, moving them from Junk Email to the Inbox.
 - `--phishing`: Report them as phishing (a scam) instead of junk.
+- `--remember <remember>`: Also report future Junk mail from this address or @domain on this account.
 - `--wait`: Wait until the server has the report (needs famd).
 - `--wait-secs <wait-secs>`: Seconds --wait waits at most (default 60).
 

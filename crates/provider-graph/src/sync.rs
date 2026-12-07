@@ -377,7 +377,7 @@ impl MailSync {
                 for item in &items {
                     match item {
                         DeltaItem::Upsert(m) => {
-                            upsert_header(tx, acc, folder.id, m, stash)?;
+                            upsert_header(tx, acc, &folder, m, stash)?;
                             seen.insert(m.id.clone());
                             report.upserted += 1;
                         }
@@ -451,7 +451,7 @@ impl MailSync {
             match (now_at, dest) {
                 (Some(m), Some(dest)) if dest.id != folder => {
                     let stash = &mut self.stash;
-                    w.write(|tx| upsert_header(tx, acc, dest.id, &m, stash).map(|_| ()))?;
+                    w.write(|tx| upsert_header(tx, acc, &dest, &m, stash).map(|_| ()))?;
                     report.moved += 1;
                 }
                 (Some(_), Some(_)) => {
@@ -510,7 +510,7 @@ impl MailSync {
         let stash = &mut self.stash;
         w.write(|tx| {
             for m in &page.items {
-                upsert_header(tx, acc, folder.id, m, stash)?;
+                upsert_header(tx, acc, &folder, m, stash)?;
             }
             Ok(())
         })?;
@@ -583,7 +583,7 @@ fn store_body<W: StoreWriter>(
 fn upsert_header(
     tx: &WriteTx<'_>,
     acc: AccountId,
-    folder: FolderId,
+    folder: &Folder,
     m: &GraphMessage,
     stash: &mut HashMap<String, Stashed>,
 ) -> familiar_store::Result<MessageId> {
@@ -597,7 +597,7 @@ fn upsert_header(
             return Ok(local.id);
         }
     }
-    let mut row = m.to_new_message(acc, folder);
+    let mut row = m.to_new_message(acc, folder.id);
     let mut pin = false;
     if let Some(imid) = row.internet_message_id.as_deref() {
         if !stash.is_empty() && tx.message_by_remote(acc, &row.remote_id)?.is_none() {
@@ -608,6 +608,9 @@ fn upsert_header(
         }
     }
     let id = tx.upsert_message(&row)?;
+    if folder.well_known.as_deref() == Some("junkemail") {
+        familiar_core::junk::apply_rule(tx, acc, id, &row.from.addr)?;
+    }
     if pin {
         tx.set_body_pinned(id, true)?;
     }
@@ -693,5 +696,95 @@ fn apply_folders(
             return Ok(done);
         }
         pending = rest;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use familiar_core::ops::{Report, SubmitParams, WriteRequest, submit};
+    use familiar_store::{NewAccount, Writer};
+
+    #[test]
+    fn saved_address_rule_applies_to_future_junk_after_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut writer = Writer::open(dir.path()).unwrap();
+        let (account, junk, trash, inbox) = writer
+            .write(|tx| {
+                let account = tx.upsert_account(&NewAccount {
+                    key: "work".into(),
+                    ..Default::default()
+                })?;
+                let folder = |name: &str| -> familiar_store::Result<Folder> {
+                    let id = tx.upsert_folder(&NewFolder {
+                        account,
+                        remote_id: name.into(),
+                        well_known: Some(name.into()),
+                        ..Default::default()
+                    })?;
+                    Ok(tx.folder(id)?.unwrap())
+                };
+                Ok((
+                    account,
+                    folder("junkemail")?,
+                    folder("deleteditems")?,
+                    folder("inbox")?,
+                ))
+            })
+            .unwrap();
+        let header = |id: &str, address: &str| {
+            serde_json::from_value::<GraphMessage>(serde_json::json!({
+                "id": id, "from": {"emailAddress": {"address": address}}
+            }))
+            .unwrap()
+        };
+        let sender = "offer@gmail.com";
+        writer
+            .write(|tx| {
+                let id = upsert_header(
+                    tx,
+                    account,
+                    &junk,
+                    &header("first", sender),
+                    &mut HashMap::new(),
+                )?;
+                let request = WriteRequest::Report {
+                    messages: vec![id.0],
+                    report: Report::Junk,
+                    remember: Some(sender.into()),
+                };
+                submit(
+                    tx,
+                    &SubmitParams {
+                        request,
+                        source: "gui".into(),
+                        dry_run: false,
+                    },
+                    &Default::default(),
+                )
+                .unwrap();
+                Ok(())
+            })
+            .unwrap();
+        drop(writer);
+        Writer::open(dir.path())
+            .unwrap()
+            .write(|tx| {
+                let mut stash = HashMap::new();
+                for (remote, from, folder, expected) in [
+                    ("next", "Offer@GMAIL.com", &junk, &trash),
+                    ("other", "other@gmail.com", &junk, &junk),
+                    ("inbox-copy", sender, &inbox, &inbox),
+                ] {
+                    let id = upsert_header(tx, account, folder, &header(remote, from), &mut stash)?;
+                    let m = tx.message(id)?.unwrap();
+                    assert_eq!(
+                        (m.folder, m.is_read),
+                        (expected.id, expected.id == trash.id)
+                    );
+                }
+                Ok(())
+            })
+            .unwrap();
     }
 }

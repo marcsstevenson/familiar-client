@@ -76,6 +76,7 @@ pub struct Row {
     id: i64,
     account: String,
     from: String,
+    from_addr: String,
     subject: String,
     preview: String,
     /// Unix seconds.
@@ -328,6 +329,7 @@ impl Lists {
                 Row {
                     id: m.id.0,
                     account,
+                    from_addr: m.from.addr.clone(),
                     from: if m.from.name.is_empty() {
                         m.from.addr
                     } else {
