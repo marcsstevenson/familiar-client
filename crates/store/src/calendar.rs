@@ -383,6 +383,11 @@ impl WriteTx<'_> {
         calendars_of(self.c(), account)
     }
 
+    /// A calendar by local ID.
+    pub fn calendar(&self, id: CalendarId) -> Result<Option<Calendar>> {
+        calendar_by_id(self.c(), id)
+    }
+
     /// A calendar by server ID.
     pub fn calendar_by_remote(
         &self,

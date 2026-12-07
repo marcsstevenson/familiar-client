@@ -30,7 +30,8 @@ export function EventDetails(props: {
   const [details, { refetch }] = createResource(() => [props.id, props.revision] as const,
     ([event]) => run("cal.show", { event }));
   const live = () => details.error ? undefined : details();
-  const [mode, setMode] = createSignal<"view" | "edit" | "delete">("view");
+  const [mode, setMode] = createSignal<"view" | "edit" | "delete" | "move">("view");
+  const [moveTo, setMoveTo] = createSignal("");
   const [series, setSeries] = createSignal(false);
   const [tell, setTell] = createSignal(true);
   const [busy, setBusy] = createSignal(false);
@@ -41,6 +42,21 @@ export function EventDetails(props: {
   const deleteLabel = () => meeting() ? "Cancel meeting" : "Delete event";
   const writable = () => live()?.can_edit && !live()?.event.cancelled;
   const whole = () => !!live()?.can_act_on_series && series();
+  // Moving copies the event and deletes the original, so meetings with
+  // guests stay put (their invitations would go out again).
+  const movable = () => !!live()?.is_organizer && !meeting();
+  const [calendars] = createResource(() => mode() === "move" || undefined, () => run("cal.calendars", {}));
+  const targets = () => {
+    const e = live()?.event;
+    if (!e) return [];
+    return (calendars()?.calendars ?? []).filter(c => c.account === e.account && c.can_edit && c.id !== e.calendar_id);
+  };
+  function move() {
+    const e = live()?.event;
+    const to = targets().find(c => String(c.id) === moveTo()) ?? targets()[0];
+    if (!e || !to) return;
+    void write(() => run("cal.move", { event: props.id, calendar_id: to.id, series: e.recurring }), "Moved to " + to.name, true);
+  }
 
   async function write(job: () => Promise<WriteOutput>, text: string, close = false) {
     if (busy() || !writable()) return;
@@ -72,7 +88,7 @@ export function EventDetails(props: {
   }
   function back() { setError(""); setMode("view"); }
 
-  function open(mode: "view" | "edit" | "delete") {
+  function open(mode: "view" | "edit" | "delete" | "move") {
     setMode(mode);
     props.onOpenDetails();
   }
@@ -128,9 +144,26 @@ export function EventDetails(props: {
                   meeting() ? "Meeting cancelled" : "Event deleted", true,
                 )}>{meeting() ? "Confirm cancellation" : "Confirm delete"}</button></div>
             </Show>
+            <Show when={mode() === "move"}>
+              <Show when={!calendars.loading} fallback={<p role="status">Loading calendars…</p>}>
+                <Show when={targets().length > 0} fallback={<p>{e().account} has no other calendar this event can move to.</p>}>
+                  <label>Move to <select value={moveTo() || String(targets()[0]?.id ?? "")} disabled={busy()}
+                    onChange={ev => setMoveTo(ev.currentTarget.value)}>
+                    <For each={targets()}>{c => <option value={String(c.id)}>{c.name}</option>}</For>
+                  </select></label>
+                  <Show when={e().recurring}><p>The entire series moves.</p></Show>
+                </Show>
+              </Show>
+              <div class="event-actions"><button disabled={busy()} onClick={back}>Back</button>
+                <span class="spacer" />
+                <button class="primary" disabled={busy() || targets().length === 0} onClick={move}>
+                  {busy() ? "Moving…" : "Move"}</button></div>
+            </Show>
             <Show when={mode() === "view"}>
               <div class="event-actions"><button disabled={busy()} onClick={() => { setError(""); setMode("edit"); }}>
                 {editLabel()}</button>
+                <Show when={movable()}><button disabled={busy()} onClick={() => { setError(""); setMode("move"); }}>
+                  Move to calendar</button></Show>
                 <Show when={detail().is_organizer}><button disabled={busy()} onClick={() => { setError(""); setMode("delete"); }}>
                   {deleteLabel()}</button></Show>
               </div>
@@ -154,6 +187,9 @@ export function EventDetails(props: {
     <button role="menuitem" onClick={() => open("view")}>Open event</button>
     <Show when={writable()}>
       <button role="menuitem" onClick={() => open("edit")}>{editLabel()}…</button>
+      <Show when={movable()}>
+        <button role="menuitem" onClick={() => open("move")}>Move to calendar…</button>
+      </Show>
       <Show when={canRespond()}>
         <For each={["accept", "tentative", "decline"] as const}>{response =>
           <button role="menuitem" onClick={() => { open("view"); answer(response); }}>

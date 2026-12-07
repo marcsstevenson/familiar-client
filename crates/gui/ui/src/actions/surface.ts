@@ -19,6 +19,7 @@ export const COMMAND_SURFACE = {
   "cal.delete": "palette",
   "cal.edit": "palette",
   "cal.list": "palette",
+  "cal.move": "palette",
   "cal.search": "palette",
   "cal.show": "palette",
   "cal.propose": "palette",

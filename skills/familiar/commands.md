@@ -215,6 +215,24 @@ Lists events from the calendars on this device for --days days (default 7) from 
 - `--from <from>`: First day: `today` (the default), `tomorrow`, `yesterday` or a date like 2026-11-05.
 - `--tz <tz>`: Time zone to show times in, IANA (Pacific/Auckland) or Windows (New Zealand Standard Time). Default: this computer's.
 
+## cal.move
+
+Move an event to another calendar. Access: `write`.
+
+```
+fam cal move <EVENT> [TO]
+```
+
+Moves an event to another calendar of the same account: the server gets a copy in that calendar and the original is deleted. The event shows in its new calendar once the server has it. --series moves the whole recurring series (an occurrence can't move on its own). Meetings with guests, events with attachments and series with separately changed occurrences can't be moved, because a copy would lose or resend them. Not yet for Google accounts.
+
+- `--calendar-id <calendar-id>`: Or: the exact local calendar ID from cal calendars.
+- `--dry-run`: Only show what would happen.
+- `EVENT` (required): Local event ID (from fam cal list).
+- `--series`: Move the whole recurring series.
+- `TO`: Calendar it goes to: a name ("Family Room") or a purpose from [calendar.purposes] ("family"), in the event's account.
+- `--wait`: Wait until the server has it (needs famd).
+- `--wait-secs <wait-secs>`: Seconds --wait waits at most (default 60).
+
 ## cal.propose
 
 Suggest calendar events from an email, without adding them. Access: `read`.

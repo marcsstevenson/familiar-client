@@ -66,7 +66,7 @@ Drafts get the account's signature from `config.toml` automatically: `[accounts.
 
 `fam cal list --days 7 --json`, or `--from tomorrow --days 1`, or `--calendar family`. Times are in this computer's zone unless `--tz` is given.
 
-To change or answer events: `fam cal edit <id> --start "..."`, `fam cal rsvp <id> accept` (or `tentative`, `decline`), `fam cal delete <id>`. Check each command's flags in [commands.md](commands.md).
+To change or answer events: `fam cal edit <id> --start "..."`, `fam cal rsvp <id> accept` (or `tentative`, `decline`), `fam cal delete <id>`, `fam cal move <id> "Family Room"` (another calendar of the same account). Check each command's flags in [commands.md](commands.md).
 
 ### Tidy mail (when `write` is granted)
 
