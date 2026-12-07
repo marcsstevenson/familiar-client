@@ -268,6 +268,7 @@ impl Daemon {
                         policy.clone(),
                         opts.clock.clone(),
                         shared.clone(),
+                        ops_wake.clone(),
                         rx.clone(),
                     ));
                     service::AccountApi::Graph(api)
@@ -303,6 +304,7 @@ impl Daemon {
                         policy.clone(),
                         opts.clock.clone(),
                         shared.clone(),
+                        ops_wake.clone(),
                         rx.clone(),
                     ));
                     service::AccountApi::Gmail(api)
