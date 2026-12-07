@@ -151,3 +151,37 @@ fn shared_writer_is_one_writer() {
     assert!(Writer::open(dir.path()).is_ok());
     let _ = a;
 }
+
+#[test]
+fn a_changed_preview_drops_the_stale_body() {
+    let (dir, mut w, a, ids) = setup();
+    let f = Reader::open(dir.path())
+        .unwrap()
+        .message(ids[9])
+        .unwrap()
+        .unwrap()
+        .folder;
+    give_body(&mut w, ids[9], "first lines of a draft");
+    give_body(&mut w, ids[8], "untouched");
+    let update = |w: &mut Writer, remote: &str, day: i64, preview: &str| {
+        let mut m = msg(a, f, remote, "c", day * DAY, true);
+        m.preview = preview.into();
+        w.write(|tx| tx.upsert_message(&m)).unwrap();
+    };
+    // The same text again, or an update without a preview, keeps the body.
+    let same = Reader::open(dir.path())
+        .unwrap()
+        .message(ids[8])
+        .unwrap()
+        .unwrap()
+        .preview;
+    update(&mut w, "m9", 9, &same);
+    update(&mut w, "m9", 9, "");
+    // The draft was finished elsewhere and sent: same server ID, new text.
+    update(&mut w, "m10", 10, "the finished message");
+    let r = Reader::open(dir.path()).unwrap();
+    assert!(r.message(ids[8]).unwrap().unwrap().body.is_some());
+    assert!(r.message(ids[9]).unwrap().unwrap().body.is_none());
+    // It is wanted again, so the next body round downloads the new text.
+    assert_eq!(r.bodies_wanted(a, 10 * DAY, None, 3).unwrap(), [ids[9]]);
+}
