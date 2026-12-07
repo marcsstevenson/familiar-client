@@ -21,6 +21,13 @@ import "./compose.css";
 const MAX_IMAGE = 3 * 1024 * 1024;
 const AUTOSAVE_MS = 4000;
 
+const GONE = "This draft was sent or deleted elsewhere. Close or Discard to drop it.";
+
+/** True if the draft a command named no longer exists as a draft. */
+function isMissing(e: unknown): boolean {
+  return isCommandError(e) && (e.kind === "not_found" || e.message.includes("isn't a draft"));
+}
+
 function errorText(e: unknown): string {
   return isCommandError(e) ? e.message : String(e);
 }
@@ -64,6 +71,8 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   const [draftId, setDraftId] = createSignal<number | null>(null);
   const [status, setStatus] = createSignal("");
   const [problem, setProblem] = createSignal<string | null>(null);
+  // The draft behind this window was sent or deleted somewhere else.
+  const [gone, setGone] = createSignal(false);
   const [dropping, setDropping] = createSignal(false);
   const [outside, setOutside] = createSignal<string | null>(null);
   const [sending, setSending] = createSignal<{ op: number; at: number; later?: Date } | null>(null);
@@ -143,6 +152,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   async function saveNow(): Promise<void> {
     const gen = generation;
     const id = draftId();
+    if (gone()) return;
     if (id !== null && !dirty()) return;
     if (id === null && blank()) return;
     const fresh = attachments().filter((a) => a.path !== undefined);
@@ -188,7 +198,12 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
       setStatus("Saved");
     } catch (e) {
       setStatus("");
-      setProblem(`Not saved: ${errorText(e)}`);
+      if (id !== null && isMissing(e)) {
+        setGone(true);
+        setProblem(GONE);
+      } else {
+        setProblem(`Not saved: ${errorText(e)}`);
+      }
       throw e;
     } finally {
       setInFlight(false);
@@ -442,6 +457,10 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
       setProblem(`Check ${bad.join(", ")}`);
       return;
     }
+    if (gone()) {
+      setProblem(GONE);
+      return;
+    }
     try {
       if (draftId() === null || dirty()) await save();
       const out = await run("draft.send", {
@@ -534,14 +553,29 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     await win.destroy();
   }
 
+  /** Saves the text of a draft that went away as a new draft. */
+  function keepAsNew() {
+    setGone(false);
+    setProblem(null);
+    setDraftId(null);
+    setOpened(false);
+    // Attachments that were only on the old draft went with it.
+    setAttachments((list) => list.filter((a) => a.path !== undefined));
+    removals = [];
+    touch("from", "to", "cc", "bcc", "subject", "body");
+    void save().catch(() => {});
+  }
+
   async function discard() {
     clearTimeout(timer);
     const id = draftId();
     closing = true;
     try {
       await saving.catch(() => {});
-      if (draftId() ?? id) await run("mail.delete", { messages: [(draftId() ?? id)!] });
+      if (!gone() && (draftId() ?? id)) await run("mail.delete", { messages: [(draftId() ?? id)!] });
     } catch (e) {
+      // Already gone (sent or deleted elsewhere): nothing left to discard.
+      if (isMissing(e)) return finish();
       closing = false;
       setProblem(`Not discarded: ${errorText(e)}`);
       return;
@@ -555,7 +589,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     const stopClose = await win.onCloseRequested(async (e) => {
       e.preventDefault();
       try {
-        if (!loading() && !fatal() && !sending() && (dirty() || (draftId() === null && !blank()))) await save();
+        if (!gone() && !loading() && !fatal() && !sending() && (dirty() || (draftId() === null && !blank()))) await save();
         await finish();
       } catch (err) {
         closing = false;
@@ -770,6 +804,9 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
               <button type="button" class="link" onClick={() => void undoSend()}>Undo</button>
             </>
           )}
+        </Show>
+        <Show when={gone()}>
+          <button type="button" class="link" onClick={keepAsNew} title="Save this text as a new draft in Drafts">Keep as new draft</button>
         </Show>
         <span class="statusbar-spacer" />
         <Show when={settings().config_error}>{(e) => <span class="warn">Config: {e()}</span>}</Show>
