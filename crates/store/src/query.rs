@@ -215,6 +215,31 @@ pub(crate) fn folder_threads(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// See [`crate::Reader::all_threads`].
+pub(crate) fn folder_threads_unordered(
+    c: &Connection,
+    folder: FolderId,
+) -> Result<Vec<FolderThread>> {
+    // No ORDER BY: one scan of the folder's range of the primary key. Going
+    // through folder_threads_time costs a lookup per row for the columns the
+    // index lacks, which was about three times slower at 150k conversations.
+    let mut s = c.prepare_cached(
+        "SELECT thread_id, folder_id, last_received_at, last_message_id, message_count, unread_count
+           FROM folder_threads WHERE folder_id = ?1",
+    )?;
+    let rows = s.query_map(params![folder], |r| {
+        Ok(FolderThread {
+            thread: r.get(0)?,
+            folder: r.get(1)?,
+            last_received_at: r.get(2)?,
+            last_message: r.get(3)?,
+            message_count: r.get(4)?,
+            unread_count: r.get(5)?,
+        })
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Every message of a conversation, across folders, oldest first.
 pub(crate) fn thread_messages(c: &Connection, thread: ThreadId) -> Result<Vec<Message>> {
     let mut s = c.prepare_cached(&format!(

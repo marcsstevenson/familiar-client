@@ -25,7 +25,11 @@ export const [selectedFolderName, setSelectedFolderName] = createSignal<string |
 export const [selectedMessage, setSelectedMessage] = createSignal<number | null>(null);
 
 /** The row selected in the list, for actions that need more than its ID. */
-export type SelectedRow = { id: number; account: string; is_read: boolean; is_flagged: boolean };
+export type SelectedRow = {
+  id: number; account: string; is_read: boolean; is_flagged: boolean;
+  /** The messages the row stands for: a whole conversation, or just `id`. */
+  ids: number[];
+};
 export const [selectedRow, setSelectedRow] = createSignal<SelectedRow | null>(null);
 
 /** A short line in the status bar after an action, cleared after a few seconds. */
@@ -141,9 +145,10 @@ export const processedFolders: Record<string, string> = {};
 
 /** Moves message `id` of `account` to that account's processed folder, then
  * opens the next one as delete does. */
-export function processMessage(id: number, account: string): Promise<void> {
+export function processMessage(id: number | readonly number[], account: string): Promise<void> {
   const folder = processedFolders[account];
-  return removeFromList(id, `Moved to ${folder}`, () => run("mail.process", { messages: [id] }));
+  const ids = typeof id === "number" ? [id] : [...id];
+  return removeFromList(ids, `Moved to ${folder}`, () => run("mail.process", { messages: ids }));
 }
 
 /** True while the list shows the Follow up view (messages with a follow-up

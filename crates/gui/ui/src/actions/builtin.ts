@@ -14,7 +14,10 @@ const hasMessages = () => hasMessage() || multiPicked();
 const targets = (): number[] => {
   if (multiPicked()) return pickedMessages().ids;
   const id = selectedMessage();
-  return id === null ? [] : [id];
+  if (id === null) return [];
+  // A conversation's row stands for every message of it in the folder.
+  const r = selectedRow();
+  return r !== null && r.id === id ? r.ids : [id];
 };
 /** For the palette: the IDs as `fam` takes them. */
 const targetArgs = () => targets().join(" ");
@@ -24,10 +27,10 @@ async function onSelected(
   f: (ids: number[]) => Promise<unknown>,
 ): Promise<void> {
   if (multiPicked()) return onPicked(label, f);
-  const id = selectedMessage();
-  if (id === null) return;
+  const ids = targets();
+  if (ids.length === 0) return;
   try {
-    await f([id]);
+    await f(ids);
     notify(label);
   } catch (e) {
     notify(isCommandError(e) ? e.message : String(e), true);
@@ -36,8 +39,8 @@ async function onSelected(
 
 function onSelectedLeaves(label: string, f: (ids: number[]) => Promise<unknown>) {
   if (multiPicked()) return removePicked(label, f);
-  const id = selectedMessage();
-  return id === null ? undefined : removeFromList(id, label, () => f([id]));
+  const ids = targets();
+  return ids.length === 0 ? undefined : removeFromList(ids, label, () => f(ids));
 }
 
 /** Opens the Move to folder picker for the selection. */
@@ -48,7 +51,7 @@ export function pickMoveTarget(): void {
   }
   const r = selectedRow();
   const id = selectedMessage();
-  if (id !== null && r !== null && r.id === id) setMovePicker({ ids: [id], accounts: [r.account] });
+  if (id !== null && r !== null && r.id === id) setMovePicker({ ids: r.ids, accounts: [r.account] });
 }
 
 export function registerBuiltinActions(openPalette: (prefill?: string) => void, toggleDayPanel: () => void): void {
@@ -84,10 +87,10 @@ export function registerBuiltinActions(openPalette: (prefill?: string) => void, 
       const r = selectedRow();
       return r !== null && r.id === selectedMessage() && processedFolders[r.account] !== undefined;
     },
-    cli: () => `fam mail process ${selectedMessage()}`,
+    cli: () => `fam mail process ${targetArgs()}`,
     run: () => {
       const r = selectedRow();
-      return r === null ? undefined : processMessage(r.id, r.account);
+      return r === null ? undefined : processMessage(r.ids, r.account);
     },
   });
   registerAction({
@@ -135,7 +138,7 @@ export function registerBuiltinActions(openPalette: (prefill?: string) => void, 
     title: "Mark read or unread",
     key: "u",
     enabled: hasMessage,
-    cli: () => `fam mail read ${selectedMessage()}${(selectedRow()?.is_read ?? true) ? " --unread" : ""}`,
+    cli: () => `fam mail read ${targetArgs()}${(selectedRow()?.is_read ?? true) ? " --unread" : ""}`,
     run: () => {
       const unread = selectedRow()?.is_read ?? true;
       return onSelected(unread ? "Marked unread" : "Marked read", (ids) =>

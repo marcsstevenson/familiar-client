@@ -855,6 +855,20 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.row-count {
+  flex: none;
+  min-width: 1.4em;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--bg-hover);
+}
+.list-row.selected .row-count {
+  background: var(--bg);
+}
 .list-row.unread .row-from,
 .list-row.unread .row-subject {
   font-weight: 600;

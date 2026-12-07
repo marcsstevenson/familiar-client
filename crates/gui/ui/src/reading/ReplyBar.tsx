@@ -3,6 +3,7 @@
 // in the list, with "Add to calendar…" first).
 import { mouseTip } from "../onboarding/getStarted";
 import { Show, createSignal } from "solid-js";
+import { run } from "../api";
 import { openCompose } from "../compose/spec";
 import { type Row, listIndexOf, listRows } from "../list/api";
 import { MessageMenu } from "../list/MessageMenu";
@@ -17,7 +18,13 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
   const i = await listIndexOf(m.id).catch(() => null);
   if (i !== null) {
     const [row] = await listRows(i, 1).catch(() => [] as Row[]);
-    if (row && row.id === m.id) return row;
+    if (row && row.id === m.id) {
+      // One message of the card, not the conversation its row may stand
+      // for: the row's flag is the conversation's, and an open card is read.
+      if (row.members.length < 2) return row;
+      const now = (await run("mail.thread", { message: m.id }).catch(() => null))?.messages.find(t => t.id === m.id);
+      return { ...row, members: [], is_flagged: now?.is_flagged ?? m.is_flagged, is_read: now?.is_read ?? true };
+    }
   }
   const folder = m.folder.toLowerCase().replace(/\s+/g, "");
   return {
@@ -37,6 +44,7 @@ async function rowFor(m: MailFetchOutput): Promise<Row> {
     spam_warning: null,
     snoozed_until: null,
     follow_up_due: null,
+    members: [],
   };
 }
 
