@@ -165,15 +165,14 @@
 .message-frame.dark {
   background: #121212;
 }
-/* A conversation: one card per message, oldest first, scrolling as one. */
+/* A conversation: the messages oldest first on the pane's own background,
+   scrolling as one, with an accent line between them. */
 .reading-thread.stacked {
   overflow-y: auto;
-  background: var(--bg-sidebar);
 }
 .stacked > .reading-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
   min-height: auto;
   padding: var(--space-4) var(--space-4) var(--space-6);
 }
@@ -190,13 +189,10 @@
 .stacked .reading-card {
   flex: none;
   display: block;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--bg);
   overflow: hidden;
 }
-.stacked .reading-card[data-primary] {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+.stacked .reading-card ~ .reading-card {
+  border-top: 1px solid var(--accent);
 }
 .stacked .reading-header {
   padding: var(--space-4) var(--space-5) var(--space-3);
@@ -224,8 +220,7 @@
   padding: var(--space-3) var(--space-5);
   text-align: start;
   color: var(--text);
-  background: var(--bg);
-  border-radius: var(--radius-md);
+  background: none;
 }
 .reading .reading-folded:hover {
   background: var(--bg-hover);
@@ -252,7 +247,7 @@
 .reading-reply {
   display: flex;
   gap: var(--space-3);
-  padding: 0 var(--space-2);
+  padding: var(--space-3) var(--space-2) 0;
 }
 .reading .reading-reply button {
   display: inline-flex;
