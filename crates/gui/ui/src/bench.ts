@@ -93,7 +93,12 @@ export async function runBench(): Promise<void> {
   el.querySelector("#msg-0")!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   const subjectOf = (id: string | null) =>
     (id && document.getElementById(id)?.querySelector(".row-subject")?.textContent) || "(no subject)";
-  const shown = () => document.querySelector(".reading-subject")?.textContent;
+  // The selected message's own card: in a conversation the pane's heading is
+  // the conversation's subject, and other messages have cards too.
+  const shown = () => {
+    const card = document.querySelector<HTMLElement>(".reading-card[data-primary] .reading-message");
+    return card ? card.dataset.subject || "(no subject)" : undefined;
+  };
   // What the page looks like, for a key step that times out.
   const state = () => ({
     selected: el.getAttribute("aria-activedescendant"),
