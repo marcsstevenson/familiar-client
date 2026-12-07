@@ -323,6 +323,10 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     let first: Element | undefined = editor;
     while (first?.firstElementChild?.tagName === "DIV" && first.firstElementChild.id !== "Signature") first = first.firstElementChild;
     if (!first) return;
+    // An empty reply div collapses, so WebView paints its caret below the rule.
+    if (first.matches("div:empty") && first.nextElementSibling?.tagName === "HR") {
+      first.append(document.createElement("br"));
+    }
     editor!.focus();
     const r = document.createRange();
     r.setStart(first, 0);
