@@ -64,6 +64,8 @@ pub struct OpRunner {
     pub(crate) policy: Arc<SyncPolicy>,
     pub(crate) clock: Clock,
     pub(crate) wake: Arc<Notify>,
+    /// The account's engine, told about sends so Sent Items refreshes.
+    pub(crate) shared: Arc<crate::engine::AccountShared>,
     pub(crate) signals: Arc<OpSignals>,
     pub(crate) shutdown: watch::Receiver<bool>,
 }
@@ -384,6 +386,9 @@ impl OpRunner {
                         }
                     }
                     r => r?,
+                }
+                if send_at.is_none() {
+                    self.shared.sent_mail();
                 }
             }
             OpPayload::CreateEvent(e) => self.create_event(op, e).await?,

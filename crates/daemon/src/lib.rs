@@ -254,6 +254,7 @@ impl Daemon {
                         policy: policy.clone(),
                         clock: opts.clock.clone(),
                         wake: ops_wake.clone(),
+                        shared: shared.clone(),
                         signals: signals.clone(),
                         shutdown: rx.clone(),
                     }));
