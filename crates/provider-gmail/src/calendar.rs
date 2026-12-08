@@ -346,10 +346,6 @@ impl GoogleCalendarSync {
             bound(window.0)?,
             bound(window.1)?
         );
-        // Before the request: see `WriteTx::busy_targets`.
-        let since = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |d| d.as_secs() as i64);
         let pages = self.pages::<Event>(&path, priority).await?;
         let page_count = pages.len();
         let mut rows = Vec::new();
@@ -362,7 +358,9 @@ impl GoogleCalendarSync {
         }
         Ok(w.write(|tx| {
             let round = tx.begin_event_round(cal.id, window.0, window.1)?;
-            let busy = tx.busy_targets(self.account, since)?;
+            // Open ops only (`i64::MAX`): the round's cleanup deletes events it
+            // didn't store, so skipping one whose op just landed would drop it.
+            let busy = tx.busy_targets(self.account, i64::MAX)?;
             let series_busy = |master: Option<&str>| {
                 master.is_some_and(|m| busy.contains(&familiar_store::series_target(m)))
             };
