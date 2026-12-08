@@ -2,19 +2,25 @@
 // same `draft.*` commands as `fam draft`: created on the first save, then
 // updated (only the parts changed since the last save), and sent with
 // `draft.send`, which waits out the undo-send delay in famd's queue.
+//
+// The same editor also sits in the main window's reading pane when a draft is
+// selected in the list (`inline`), as Outlook does: there it has no title bar
+// and no working copy for restart (the draft itself autosaves), and sending or
+// discarding takes the draft out of the list instead of closing a window.
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { type CommandError, isCommandError, run, type UiInfo } from "../api";
 import { TitleBar } from "../TitleBar";
 import { openMessage } from "../reading/api";
+import { removeFromList } from "../state";
 import { quotedHeaders, quotedHtml, quotedRecipients } from "../reading/quoted";
 import { type Attachment, createdDraft, loadDraft } from "./draft";
 import { PlainEditor, RichEditor, insertImage } from "./Editor";
 import { bodyOf, htmlToText, isBlank, ownSignature, plainToRich, serialize, setSignature, showCids } from "./html";
 import { type ComposeInfo, type FileInfo, type Identity, composeInfo, fileInfo, pickFiles } from "./ipc";
 import { type RecipientField, Recipients, addressOf, looksValid } from "./Recipients";
-import type { ComposeSpec } from "./spec";
+import { type ComposeSpec, inlineSavers, openDraftWindow } from "./spec";
 import { type Field, type SigChoice, type WorkingCopy, rememberEditor } from "./recovery";
 import "./compose.css";
 
@@ -37,7 +43,17 @@ function sizeText(n: number): string {
 }
 
 export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId?: string; recovered?: WorkingCopy }) {
+  return <Composer {...props} />;
+}
+
+/** A draft open for editing in the reading pane. */
+export function InlineComposer(props: { draft: number }) {
+  return <Composer spec={{ kind: "draft", draft: props.draft }} inline />;
+}
+
+function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; recovered?: WorkingCopy; inline?: boolean }) {
   const win = getCurrentWindow();
+  let root: HTMLDivElement | undefined;
   const editorId = props.editorId ?? crypto.randomUUID();
   let editor: HTMLDivElement | undefined;
 
@@ -95,7 +111,7 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   const [revision, setRevision] = createSignal(0);
   createEffect(() => {
     revision();
-    if (loading() || fatal() || closing) return;
+    if (props.inline || loading() || fatal() || closing) return;
     void rememberEditor(editorId, {
       spec: props.spec, draftId: draftId(), account: account(), from: from(),
       to: to(), cc: cc(), bcc: bcc(), pending: pending(), showCc: showCc(), showBcc: showBcc(),
@@ -310,7 +326,8 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
         setSavedSignature(ownSignature(editor!)?.innerHTML ?? null);
       }
       setLoading(false);
-      placeCaret();
+      // Inline, the list keeps the keys (j/k move on to the next draft).
+      if (!props.inline) placeCaret();
     } catch (e) {
       setFatal(errorText(e));
       setLoading(false);
@@ -553,8 +570,25 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
 
   async function finish() {
     closing = true;
+    if (props.inline) {
+      // Sent (or scheduled): the list moves on from the draft.
+      const id = draftId();
+      if (id !== null) void removeFromList(id, sending()?.later ? "Scheduled" : "Sent", () => Promise.resolve());
+      return;
+    }
     await rememberEditor(editorId);
     await win.destroy();
+  }
+
+  /** Saves, then edits the draft in a window of its own. */
+  async function popOut() {
+    const id = draftId();
+    if (id === null) return;
+    try {
+      await openDraftWindow(id);
+    } catch (e) {
+      setProblem(`Couldn't open a window: ${errorText(e)}`);
+    }
   }
 
   /** Saves the text of a draft that went away as a new draft. */
@@ -576,7 +610,12 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     closing = true;
     try {
       await saving.catch(() => {});
-      if (!gone() && (draftId() ?? id)) await run("mail.delete", { messages: [(draftId() ?? id)!] });
+      const target = draftId() ?? id;
+      if (props.inline) {
+        if (target !== null && !gone()) void removeFromList(target, "Discarded", () => run("mail.delete", { messages: [target] }));
+        return;
+      }
+      if (!gone() && target) await run("mail.delete", { messages: [target] });
     } catch (e) {
       // Already gone (sent or deleted elsewhere): nothing left to discard.
       if (isMissing(e)) return finish();
@@ -589,8 +628,24 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
 
   // --- window events --------------------------------------------------------
 
+  // Inline: selecting another message saves what was typed, and a window
+  // opened for this draft waits for that save.
+  if (props.inline) {
+    const id = draftId;
+    const flush = () => (!gone() && !closing && dirty() ? save() : saving.catch(() => {}));
+    createEffect(on(id, (now, was) => {
+      if (was != null) inlineSavers.delete(was);
+      if (now != null) inlineSavers.set(now, flush);
+    }));
+    onCleanup(() => {
+      const now = id();
+      if (now != null && inlineSavers.get(now) === flush) inlineSavers.delete(now);
+      void flush().catch(() => {});
+    });
+  }
+
   onMount(async () => {
-    const stopClose = await win.onCloseRequested(async (e) => {
+    const stopClose = props.inline ? () => {} : await win.onCloseRequested(async (e) => {
       e.preventDefault();
       try {
         if (!gone() && !loading() && !fatal() && !sending() && (dirty() || (draftId() === null && !blank()))) await save();
@@ -602,13 +657,16 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
     });
     const stopDrop = await getCurrentWebview().onDragDropEvent(async (e) => {
       const p = e.payload;
-      if (p.type === "enter" || p.type === "over") setDropping(true);
+      if (p.type === "enter" || p.type === "over") setDropping(!props.inline);
       else if (p.type === "leave") setDropping(false);
       else if (p.type === "drop") {
         setDropping(false);
         if (sending() || loading()) return;
         const scale = window.devicePixelRatio || 1;
-        addFiles(await fileInfo(p.paths), { x: p.position.x / scale, y: p.position.y / scale });
+        const at = { x: p.position.x / scale, y: p.position.y / scale };
+        // Inline, only files dropped on the editor are for it.
+        if (props.inline && !root?.contains(document.elementFromPoint(at.x, at.y))) return;
+        addFiles(await fileInfo(p.paths), at);
       }
     });
     onCleanup(() => {
@@ -633,8 +691,9 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
   const busy = () => loading() || sending() !== null;
 
   return (
-    <div class="app compose" onKeyDown={onKeyDown}>
-      <TitleBar platform={props.info.platform} title={title()} />
+    <div ref={root} class="compose" classList={{ app: !props.inline, "compose-inline": props.inline }} onKeyDown={onKeyDown}
+      role={props.inline ? "region" : undefined} aria-label={props.inline ? "Edit draft" : undefined}>
+      <Show when={!props.inline && props.info}>{(info) => <TitleBar platform={info().platform} title={title()} />}</Show>
       <main class="compose-main" aria-busy={loading()}>
         <Show when={fatal()}>
           {(f) => <div class="compose-fatal" role="alert">This message can't be opened: {f()}</div>}
@@ -652,6 +711,11 @@ export function ComposeWindow(props: { info: UiInfo; spec: ComposeSpec; editorId
           <button type="button" disabled={busy()} onClick={() => void discard()} title="Delete this draft">
             Discard
           </button>
+          <Show when={props.inline}>
+            <button type="button" disabled={busy() || !!fatal() || gone()} onClick={() => void popOut()} title="Edit in a window of its own">
+              Pop out
+            </button>
+          </Show>
           <span class="compose-spacer" />
           <label class="compose-select" title="If nobody replies in time, the message shows in Follow up">
             <span>Remind me</span>

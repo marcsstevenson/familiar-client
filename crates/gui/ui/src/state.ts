@@ -27,6 +27,8 @@ export const [selectedMessage, setSelectedMessage] = createSignal<number | null>
 /** The row selected in the list, for actions that need more than its ID. */
 export type SelectedRow = {
   id: number; account: string; is_read: boolean; is_flagged: boolean;
+  /** In Drafts: the reading pane edits it. */
+  is_draft: boolean;
   /** The messages the row stands for: a whole conversation, or just `id`. */
   ids: number[];
 };

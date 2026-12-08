@@ -4,7 +4,7 @@
 import { mouseTip } from "../onboarding/getStarted";
 import { Show, createSignal } from "solid-js";
 import { run } from "../api";
-import { openCompose } from "../compose/spec";
+import { openCompose, openDraftWindow } from "../compose/spec";
 import { type Row, listIndexOf, listRows } from "../list/api";
 import { MessageMenu } from "../list/MessageMenu";
 import { setEventDialog } from "../state";
@@ -63,7 +63,7 @@ export function ReplyBar(props: { message: MailFetchOutput; standalone?: boolean
     <div class="reading-actions" role="toolbar" aria-label="Message actions">
       <Show when={props.message.is_draft}>
         <button type="button" class="edit-draft"
-          onClick={() => void openCompose({ kind: "draft", draft: props.message.id })}>
+          onClick={() => void openDraftWindow(props.message.id).catch(() => {})}>
           Edit draft
         </button>
       </Show>

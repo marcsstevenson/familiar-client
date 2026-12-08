@@ -5,12 +5,17 @@
 // card has its own sender, recipients, date and reply actions, and the
 // earlier messages quoted under a reply are hidden behind "…". Messages in
 // other folders (your own replies in Sent Items) are part of the stack.
+//
+// A draft selected in the list opens for editing, as Outlook does, unless a
+// compose window already has it open.
 import { For, Show, createEffect, createResource, createSignal, on, onCleanup, onMount } from "solid-js";
 import { run } from "../api";
 import { keyFor } from "../actions/registry";
-import { openCompose } from "../compose/spec";
+import { InlineComposer } from "../compose/ComposeWindow";
+import { draftInWindow } from "../compose/recovery";
+import { openCompose, poppedDrafts, setPoppedDrafts } from "../compose/spec";
 import { onStoreChanged } from "../list/api";
-import { multiPicked, selectedMessage, setReadingFrom } from "../state";
+import { multiPicked, selectedMessage, selectedRow, setReadingFrom } from "../state";
 import type { ThreadMessage } from "../../../../../bindings/commands";
 import { CopyButton } from "./CopyButton";
 import { errorText } from "./api";
@@ -36,6 +41,31 @@ export function ReadingPane(props: { standalone?: boolean }) {
     // Deleted and junk messages stay out, unless that is the one opened.
     return { message, messages: result.messages.filter(m => !m.in_trash || current(m)), current };
   });
+  // The selected draft, if the list says it is one (not in a reader window).
+  const draft = () => {
+    const id = selectedMessage();
+    const row = selectedRow();
+    return !props.standalone && id !== null && row?.id === id && row.is_draft ? id : null;
+  };
+  const [windowed, { refetch: recheck }] = createResource(draft, async id => ({ id, open: await draftInWindow(id).catch(() => false) }));
+  // Back from a compose window: it may have closed.
+  const focused = () => {
+    if (poppedDrafts().size) setPoppedDrafts(new Set<number>());
+    if (draft() !== null) void recheck();
+  };
+  window.addEventListener("focus", focused);
+  onCleanup(() => window.removeEventListener("focus", focused));
+  const known = () => {
+    const id = draft();
+    const w = windowed.latest;
+    return id !== null && w?.id === id ? { id, open: w.open || poppedDrafts().has(id) } : null;
+  };
+  /** The draft to edit here. */
+  const editing = () => {
+    const k = known();
+    return k && !k.open ? k.id : null;
+  };
+
   const stop = onStoreChanged(() => { if (selectedMessage() !== null) void refetch(); });
   onCleanup(() => void stop.then(unlisten => unlisten()));
 
@@ -165,9 +195,13 @@ export function ReadingPane(props: { standalone?: boolean }) {
           </div>
         }
       >
+        <Show when={editing()} keyed fallback={<Show when={draft() === null || known()}>
         <div class="reading-thread" classList={{ stacked: stacked() }} ref={scroller}
           onWheel={() => { pinned = false; }} onPointerDown={() => { pinned = false; }} onKeyDown={() => { pinned = false; }}>
           <div class="reading-stack" ref={stack}>
+            <Show when={known()?.open}>
+              <p class="reading-note" role="note">This draft is open in a window of its own.</p>
+            </Show>
             <Show when={stacked()}>
               <h1 class="reading-subject reading-copyable">
                 {subject() || "(no subject)"}
@@ -213,6 +247,9 @@ export function ReadingPane(props: { standalone?: boolean }) {
             )}</Show>
           </div>
         </div>
+        </Show>}>
+          {id => <InlineComposer draft={id} />}
+        </Show>
         <Show when={hover() ?? status()}>
           <div class="reading-status" role="status">
             <Show when={hover()} fallback={status()}>

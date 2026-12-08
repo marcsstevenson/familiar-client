@@ -442,3 +442,14 @@
   justify-content: center;
   padding: var(--space-6);
 }
+
+/* Over a draft that a compose window has open. */
+.reading-note {
+  flex: none;
+  margin: 0;
+  padding: var(--space-2) var(--space-4);
+  background: var(--bg-chrome);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}

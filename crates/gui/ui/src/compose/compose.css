@@ -418,3 +418,20 @@ body.chip-drag-active * {
   flex: 1;
   min-width: 0;
 }
+
+/* A draft edited in the main window's reading pane. */
+.compose-inline {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr var(--statusbar-h);
+  background: var(--bg);
+}
+.compose-inline .statusbar:empty {
+  visibility: hidden;
+}
+.compose-actions > * {
+  flex: none;
+  white-space: nowrap;
+}

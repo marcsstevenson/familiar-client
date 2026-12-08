@@ -10,7 +10,7 @@ import { type Row, type Sort, listIndexOf, listOpen, listRows, onStoreChanged, r
 import { shortDate, snoozeLabel } from "./format";
 import { MessageMenu } from "./MessageMenu";
 import { errorText, openReader } from "../reading/api";
-import { openCompose } from "../compose/spec";
+import { openDraftWindow } from "../compose/spec";
 import { readSession, writeSession } from "../session";
 
 export const ROW_H = 64;
@@ -271,7 +271,7 @@ export function MessageList() {
     setSelectedRow((prev) =>
       // Also when a new reply has become the conversation's newest message.
       r && id !== null && rowIds(r).includes(id)
-        ? { id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged, ids: rowIds(r) }
+        ? { id, account: r.account, is_read: r.is_read, is_flagged: r.is_flagged, is_draft: r.is_draft, ids: rowIds(r) }
         : prev && prev.id === id
           ? { ...prev, is_read: true }
           : null,
@@ -592,7 +592,7 @@ export function MessageList() {
                   const row = rowAt(i);
                   if (row && e.detail === 2 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
                     if (row.is_draft) {
-                      void openCompose({ kind: "draft", draft: row.id })
+                      void openDraftWindow(row.id)
                         .catch(e => notify(`Couldn't open the draft: ${errorText(e)}`, true));
                     } else {
                       openReader(row);

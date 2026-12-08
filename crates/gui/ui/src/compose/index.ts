@@ -3,8 +3,8 @@
 //   openCompose({ kind: "reply", message: id, all: true })
 import { openCompose } from "./spec";
 
-export { ComposeWindow } from "./ComposeWindow";
-export { type ComposeSpec, composeSpec, openCompose } from "./spec";
+export { ComposeWindow, InlineComposer } from "./ComposeWindow";
+export { type ComposeSpec, composeSpec, openCompose, openDraftWindow } from "./spec";
 
 /** Ctrl+N (Cmd+N) in the main window opens a new message. */
 export function installComposeKeys(): void {
