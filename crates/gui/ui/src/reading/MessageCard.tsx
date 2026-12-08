@@ -247,31 +247,33 @@ export function MessageCard(props: {
                     </button>}</For></div>
                 </Show>
                 {/* Shown only while the pointer is over the header (or it has
-                    focus), so it takes no room otherwise. */}
-                <Show when={spam() && !spamStandsOut(spam()!) ? spam() : null}>
-                  {(r) => (
+                    focus), floating over the body so nothing below moves. */}
+                <div class="reading-hover">
+                  <Show when={spam() && !spamStandsOut(spam()!) ? spam() : null}>
+                    {(r) => (
+                      <div class="reading-trusted" role="note">
+                        <span class={`reading-spam spam-${gradeLevel(r())}`}>Checked: {gradeWords(r())}</span>
+                        <button onClick={() => setSpamDialog({ message: m().id, saved: r() })}>Details</button>
+                      </div>
+                    )}
+                  </Show>
+                  <Show when={checkId() !== null && check()?.state !== "checked"}>
                     <div class="reading-trusted" role="note">
-                      <span class={`reading-spam spam-${gradeLevel(r())}`}>Checked: {gradeWords(r())}</span>
-                      <button onClick={() => setSpamDialog({ message: m().id, saved: r() })}>Details</button>
+                      <span>{checkLabel()}</span>
+                      <Show when={check() && check()?.state !== "running"}>
+                        <button onClick={() => check()?.state === "unavailable" ? setReloadCheck(n => n + 1) : setSpamDialog({ message: m().id })}>
+                          {check()?.state === "unavailable" ? "Refresh status" : check()?.state === "failed" ? "Retry" : "Check now"}
+                        </button>
+                      </Show>
                     </div>
-                  )}
-                </Show>
-                <Show when={checkId() !== null && check()?.state !== "checked"}>
-                  <div class="reading-trusted" role="note">
-                    <span>{checkLabel()}</span>
-                    <Show when={check() && check()?.state !== "running"}>
-                      <button onClick={() => check()?.state === "unavailable" ? setReloadCheck(n => n + 1) : setSpamDialog({ message: m().id })}>
-                        {check()?.state === "unavailable" ? "Refresh status" : check()?.state === "failed" ? "Retry" : "Check now"}
-                      </button>
-                    </Show>
-                  </div>
-                </Show>
-                <Show when={v().sender_trusted}>
-                  <div class="reading-trusted" role="note">
-                    <span>Images from {m().from.addr} are always shown.</span>
-                    <button onClick={() => setTrusted(m().from.addr, false)}>Stop</button>
-                  </div>
-                </Show>
+                  </Show>
+                  <Show when={v().sender_trusted}>
+                    <div class="reading-trusted" role="note">
+                      <span>Images from {m().from.addr} are always shown.</span>
+                      <button onClick={() => setTrusted(m().from.addr, false)}>Stop</button>
+                    </div>
+                  </Show>
+                </div>
               </header>
               <Show when={v().blocked_images > 0 && !v().images_shown}>
                 <div class="reading-banner" role="note">

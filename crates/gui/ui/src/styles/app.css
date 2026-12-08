@@ -1183,7 +1183,7 @@ select,
 .row-action {
   animation: pop-in var(--duration-base) ease-out;
 }
-.reading-header:is(:hover, :focus-within) .reading-trusted {
+.reading-header:is(:hover, :focus-within) .reading-hover {
   animation: fade-in var(--duration-base) ease-out;
 }
 

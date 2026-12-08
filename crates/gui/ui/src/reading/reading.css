@@ -76,6 +76,28 @@
   border-bottom: 1px solid var(--border);
   font-size: var(--text-sm);
 }
+.reading-header {
+  position: relative;
+}
+/* Check status and trusted-sender lines, shown while the pointer is over the
+   header. They float over the top of the body on a see-through panel, so the
+   message never moves when they appear. */
+.reading-hover {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 5;
+  padding: var(--space-1) var(--space-5) var(--space-3);
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 6px 14px -8px rgb(0 0 0 / 0.35);
+}
+.reading-hover:empty {
+  display: none;
+}
 .reading-trusted {
   display: flex;
   align-items: center;
@@ -84,11 +106,12 @@
   color: var(--text-muted);
   font-size: var(--text-sm);
 }
-/* Out of sight, but still in the tab order: tabbing to Stop shows the line. */
-.reading-header:not(:hover, :focus-within) .reading-trusted {
-  position: absolute;
+/* Out of sight, but still in the tab order: tabbing to Stop shows the panel. */
+.reading-header:not(:hover, :focus-within) .reading-hover {
   width: 1px;
   height: 1px;
+  padding: 0;
+  border: 0;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
@@ -190,6 +213,10 @@
   flex: none;
   display: block;
   overflow: hidden;
+}
+/* Let the hover panel float past the end of a short card. */
+.stacked .reading-card:has(.reading-header:is(:hover, :focus-within)) {
+  overflow: visible;
 }
 .stacked .reading-card ~ .reading-card {
   border-top: 1px solid var(--accent);
