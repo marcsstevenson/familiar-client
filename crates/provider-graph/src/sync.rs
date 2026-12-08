@@ -163,6 +163,8 @@ impl MailSync {
         let mut restarted = false;
         let mut upserts: Vec<GraphFolder> = Vec::new();
         let mut removed: Vec<String> = Vec::new();
+        // Before the first request: see `WriteTx::busy_targets`.
+        let since = now();
         let delta_link = loop {
             let page = match self.api.folder_delta_page(link.as_deref(), priority).await {
                 Err(Error::SyncStateGone(_)) if !restarted => {
@@ -226,7 +228,7 @@ impl MailSync {
         };
         w.write(|tx| {
             // Folders with queued local changes keep them until they land.
-            let busy = tx.open_op_targets(acc)?;
+            let busy = tx.busy_targets(acc, since)?;
             let keep = |id: &str| -> familiar_store::Result<bool> {
                 Ok(match tx.folder_by_remote(acc, id)? {
                     Some(f) => !busy.contains(&familiar_store::folder_target(f.id)),
@@ -328,6 +330,7 @@ impl MailSync {
         let mut seen: HashSet<String> = HashSet::new();
         let mut my_removals: Vec<String> = Vec::new();
         loop {
+            let since = now();
             let page = match self
                 .api
                 .message_delta_page(remote, link.as_deref(), self.page_size, priority)
@@ -377,7 +380,7 @@ impl MailSync {
                 for item in &items {
                     match item {
                         DeltaItem::Upsert(m) => {
-                            upsert_header(tx, acc, &folder, m, stash)?;
+                            upsert_header(tx, acc, &folder, m, since, stash)?;
                             seen.insert(m.id.clone());
                             report.upserted += 1;
                         }
@@ -436,7 +439,8 @@ impl MailSync {
                 continue;
             }
             let busy = familiar_store::message_target(local.id);
-            if w.write(|tx| Ok(tx.open_op_targets(acc)?.contains(&busy)))? {
+            let since = now();
+            if w.write(|tx| Ok(tx.busy_targets(acc, since)?.contains(&busy)))? {
                 // A queued local change (a move, say) will settle it.
                 continue;
             }
@@ -451,7 +455,7 @@ impl MailSync {
             match (now_at, dest) {
                 (Some(m), Some(dest)) if dest.id != folder => {
                     let stash = &mut self.stash;
-                    w.write(|tx| upsert_header(tx, acc, &dest, &m, stash).map(|_| ()))?;
+                    w.write(|tx| upsert_header(tx, acc, &dest, &m, since, stash).map(|_| ()))?;
                     report.moved += 1;
                 }
                 (Some(_), Some(_)) => {
@@ -503,6 +507,7 @@ impl MailSync {
     ) -> Result<(usize, Option<String>)> {
         let acc = self.account;
         let folder = self.local_folder(w, folder_remote_id)?;
+        let since = now();
         let page = self
             .api
             .headers_page(folder_remote_id, page_size, link, priority)
@@ -510,7 +515,7 @@ impl MailSync {
         let stash = &mut self.stash;
         w.write(|tx| {
             for m in &page.items {
-                upsert_header(tx, acc, &folder, m, stash)?;
+                upsert_header(tx, acc, &folder, m, since, stash)?;
             }
             Ok(())
         })?;
@@ -580,18 +585,21 @@ fn store_body<W: StoreWriter>(
 
 /// Upserts a header into `folder`. A message the store hasn't seen gets a
 /// stashed body with the same Internet message ID, if one is waiting.
+/// `since` is when the fetch of `m` began (see `WriteTx::busy_targets`).
 fn upsert_header(
     tx: &WriteTx<'_>,
     acc: AccountId,
     folder: &Folder,
     m: &GraphMessage,
+    since: i64,
     stash: &mut HashMap<String, Stashed>,
 ) -> familiar_store::Result<MessageId> {
-    // A message with local changes still on their way to the server keeps
-    // them; the round after they land brings the server's view.
+    // A message with local changes still on their way to the server, or
+    // that landed after `m` was fetched, keeps them; the round after they
+    // land brings the server's view.
     if let Some(local) = tx.message_by_remote(acc, &m.id)? {
         if tx
-            .open_op_targets(acc)?
+            .busy_targets(acc, since)?
             .contains(&familiar_store::message_target(local.id))
         {
             return Ok(local.id);
@@ -746,6 +754,7 @@ mod tests {
                     account,
                     &junk,
                     &header("first", sender),
+                    0,
                     &mut HashMap::new(),
                 )?;
                 let request = WriteRequest::Report {
@@ -776,7 +785,8 @@ mod tests {
                     ("other", "other@gmail.com", &junk, &junk),
                     ("inbox-copy", sender, &inbox, &inbox),
                 ] {
-                    let id = upsert_header(tx, account, folder, &header(remote, from), &mut stash)?;
+                    let id =
+                        upsert_header(tx, account, folder, &header(remote, from), 0, &mut stash)?;
                     let m = tx.message(id)?.unwrap();
                     assert_eq!(
                         (m.folder, m.is_read),

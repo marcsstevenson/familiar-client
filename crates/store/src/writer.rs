@@ -991,12 +991,27 @@ impl WriteTx<'_> {
 
     /// Targets of the account's ops that are pending or in flight. Sync
     /// leaves these items alone until their ops have reached the server.
+    /// Calendar and Gmail sync use this; see [`Self::busy_targets`] for why
+    /// Graph mail sync needs more.
     pub fn open_op_targets(&self, account: AccountId) -> Result<HashSet<String>> {
+        self.busy_targets(account, i64::MAX)
+    }
+
+    /// Targets that sync must leave alone: those of the account's ops that
+    /// are pending or in flight, and of ops done at or after `since`.
+    ///
+    /// `since` is when the caller began fetching the data it is about to
+    /// store. An op that finished after that may have reached the server
+    /// after the fetch, so the fetched copy can predate it and would undo
+    /// its local change; the next round brings the server's view.
+    pub fn busy_targets(&self, account: AccountId, since: i64) -> Result<HashSet<String>> {
         let mut s = self.tx.prepare_cached(
             "SELECT DISTINCT target FROM ops
-              WHERE account_id = ?1 AND state IN ('pending', 'in_flight') AND target != ''",
+              WHERE account_id = ?1 AND target != ''
+                AND (state IN ('pending', 'in_flight')
+                     OR (state = 'done' AND updated_at >= ?2))",
         )?;
-        let rows = s.query_map([account], |r| r.get::<_, String>(0))?;
+        let rows = s.query_map(params![account, since], |r| r.get::<_, String>(0))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
