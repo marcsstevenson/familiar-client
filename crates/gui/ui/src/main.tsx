@@ -15,6 +15,7 @@ import { SpamDialog } from "./spam/SpamDialog";
 import { notify, setSelectedMessage, setSpamDialog, spamDialog, spamSettings } from "./state";
 import { connectEditors, flushEditorWrites, initSession, readSession, readerWindows, writeSession } from "./session";
 import { openEditorIds, readEditor } from "./compose/recovery";
+import { inlineSavers } from "./compose/spec";
 import "./styles/tokens.css";
 import "./styles/app.css";
 
@@ -47,7 +48,8 @@ if (info.platform !== "macos") followWindowIcon();
 if (mainWindow) {
   installComposeKeys();
   await getCurrentWindow().onCloseRequested(async e => {
-    try { await Promise.all([flushEditorWrites(), flushPreferences()]); }
+    // A draft being edited in the reading pane saves before the window goes.
+    try { await Promise.all([flushEditorWrites(), flushPreferences(), ...[...inlineSavers.values()].map(f => f())]); }
     catch (err) { e.preventDefault(); notify("Couldn't finish saving the session: " + err, true); }
   });
 }

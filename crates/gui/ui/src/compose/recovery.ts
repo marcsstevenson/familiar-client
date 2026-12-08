@@ -37,6 +37,14 @@ export async function openEditorIds() {
   return store ? (await result(store.getAllKeys())).map(String) : [];
 }
 
+/** Whether a compose window has draft `id` open. */
+export async function draftInWindow(id: number): Promise<boolean> {
+  const store = editorStore("readonly");
+  if (!store) return false;
+  const copies = (await result(store.getAll())) as WorkingCopy[];
+  return copies.some((c) => c.draftId === id);
+}
+
 export async function rememberEditor(id: string, copy?: WorkingCopy) {
   const store = editorStore("readwrite");
   if (!store) return;
