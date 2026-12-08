@@ -58,6 +58,8 @@ export const multiPicked = () => picked().size >= 1;
 /** Moves the list selection; set by the list while it is mounted. */
 export const listNav = {
   move: (_delta: number): void => {},
+  /** Opens the message menu on the snooze times, for the list's selection. */
+  snooze: (): void => {},
   /** Called with messages about to leave the list (deleted, archived, moved).
    * If the open message is one of them, or they are the multiple selection,
    * the list then opens the one that takes their place, or the new last one. */

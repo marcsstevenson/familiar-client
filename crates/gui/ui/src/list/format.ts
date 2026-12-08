@@ -41,5 +41,6 @@ export function snoozeChoices(now = new Date()): { label: string; until: string;
     out.push({ label: "This weekend", until: "weekend", at: at(ahead(6), 9) });
   }
   out.push({ label: "Next week", until: "next week", at: at(ahead(1), 9) });
+  out.push({ label: "In a week", until: "7d", at: snoozeLabel(now.getTime() / 1000 + 7 * 86_400, now) });
   return out;
 }

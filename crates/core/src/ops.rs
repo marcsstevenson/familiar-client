@@ -307,15 +307,15 @@ pub enum WriteRequest {
         folders: std::collections::BTreeMap<String, String>,
     },
     /// Move messages to their account's Snoozed folder (made at the top
-    /// level when missing) until `until`, when famd moves them back.
+    /// level when missing) until `until`, when famd moves them to the Inbox.
     Snooze {
         /// Local message IDs.
         messages: Vec<i64>,
         /// When they come back (Unix seconds).
         until: i64,
     },
-    /// Bring snoozed messages back now: out of Snoozed to where they were
-    /// (the Inbox when that folder is gone), and end their snoozes.
+    /// Bring snoozed messages back now: out of Snoozed to the Inbox, and
+    /// end their snoozes.
     Unsnooze {
         /// Local message IDs.
         messages: Vec<i64>,
@@ -954,16 +954,11 @@ pub fn plan(tx: &WriteTx<'_>, req: &WriteRequest) -> Result<Vec<Planned>, Comman
                 if snoozed.is_none_or(|f| f.id != m.folder) {
                     continue;
                 }
-                let back = tx
-                    .snooze(m.id)
-                    .map_err(store_err)?
-                    .and_then(|s| s.return_folder);
-                let dest = back
-                    .and_then(|id| folders.iter().find(|f| f.id == id))
-                    .or_else(|| well_known(&folders, "inbox"))
-                    .ok_or_else(|| {
-                        CommandError::new(ErrorKind::NotFound, format!("{key} has no Inbox"))
-                    })?;
+                // Snoozed mail always comes back to the Inbox, wherever it
+                // was snoozed from: that is where it gets seen again.
+                let dest = well_known(&folders, "inbox").ok_or_else(|| {
+                    CommandError::new(ErrorKind::NotFound, format!("{key} has no Inbox"))
+                })?;
                 push_move(&mut out, &m, dest, &key, "unsnooze");
                 if *mark_unread && m.is_read {
                     out.push(Planned {

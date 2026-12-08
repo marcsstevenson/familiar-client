@@ -3,7 +3,8 @@
 //!
 //! Snoozing moves a message into its account's Snoozed folder (made at the
 //! top level the first time) and notes when it comes back. famd moves it
-//! back to the folder it came from, marked unread, when the time comes, so
+//! to the Inbox, marked unread, when the time comes, whatever folder it was
+//! snoozed from, so
 //! the computer has to be on (famd running) then; a snooze that came due
 //! while it was off comes back when famd next starts.
 
@@ -122,7 +123,7 @@ pub struct MailSnoozeInput {
     #[schemars(extend("x-positional" = 0))]
     pub messages: Vec<i64>,
     /// When they come back: "mon 9am", "tomorrow" (9 am), "tonight" (6 pm),
-    /// "weekend", "next week", "3h", "2d", "2026-11-21 08:30".
+    /// "weekend", "next week", "3h", "7d", "2w", "2026-11-21 08:30".
     pub until: String,
     /// Time zone for --until (IANA or Windows name; default this computer's).
     #[serde(default)]
@@ -154,8 +155,8 @@ impl Command for MailSnooze {
     type Output = SnoozeOutput;
     const SPEC: CommandSpec = CommandSpec {
         path: &["mail", "snooze"],
-        summary: "Hide messages in Snoozed until a time, then bring them back",
-        description: "Moves messages to their account's Snoozed folder (made at the top level the first time), on this device at once and queued for the server. At --until famd moves each one back to the folder it came from, marked unread. famd must be running then; a snooze that comes due while it isn't comes back when it next starts. Snoozing a snoozed message again only changes the time. A message moved out of Snoozed by hand stays where it was put.",
+        summary: "Hide messages in Snoozed until a time, then bring them back to the Inbox",
+        description: "Moves messages to their account's Snoozed folder (made at the top level the first time), on this device at once and queued for the server. At --until famd moves each one to the Inbox (whatever folder it was snoozed from), marked unread. famd must be running then; a snooze that comes due while it isn't comes back when it next starts. Snoozing a snoozed message again only changes the time. A message moved out of Snoozed by hand stays where it was put.",
         access: Access::Write,
         errors: WRITE_ERRORS,
     };
@@ -220,7 +221,7 @@ impl Command for MailUnsnooze {
     const SPEC: CommandSpec = CommandSpec {
         path: &["mail", "unsnooze"],
         summary: "Bring snoozed messages back now",
-        description: "Ends the snooze of each message and moves it out of Snoozed to the folder it came from (the Inbox if that folder is gone, or if it was put in Snoozed by hand).",
+        description: "Ends the snooze of each message and moves it out of Snoozed to the Inbox.",
         access: Access::Write,
         errors: WRITE_ERRORS,
     };

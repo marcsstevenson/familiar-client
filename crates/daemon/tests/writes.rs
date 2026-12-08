@@ -752,6 +752,31 @@ async fn snooze_hides_mail_until_famd_brings_it_back() {
     .await
     .unwrap();
 
+    // Mail snoozed from another folder comes back to the Inbox too.
+    submit(
+        &env,
+        WriteRequest::Archive {
+            messages: vec![ids[3]],
+        },
+        waiting(),
+    )
+    .await
+    .unwrap();
+    submit(
+        &env,
+        WriteRequest::Snooze {
+            messages: vec![ids[3]],
+            until,
+        },
+        waiting(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        env.reader().message(msgs[3].id).unwrap().unwrap().folder,
+        snoozed.id
+    );
+
     // Nothing comes back early.
     tokio::time::sleep(Duration::from_millis(400)).await;
     assert_eq!(
@@ -759,20 +784,23 @@ async fn snooze_hides_mail_until_famd_brings_it_back() {
         snoozed.id
     );
 
-    // When the time comes famd moves it back to the Inbox, unread.
+    // When the time comes famd moves them to the Inbox, unread.
     env.now.store(until + 1, Ordering::SeqCst);
     env.until("snooze back", LIMIT, |e| {
-        let m = mbox().message(&msgs[0].remote_id).unwrap();
-        m.folder_id == mbox().folder_id("inbox").unwrap()
-            && !m.is_read
-            && e.reader().open_ops().is_ok_and(|o| o.is_empty())
+        let inbox = mbox().folder_id("inbox").unwrap();
+        [&msgs[0], &msgs[3]].iter().all(|x| {
+            let m = mbox().message(&x.remote_id).unwrap();
+            m.folder_id == inbox && !m.is_read
+        }) && e.reader().open_ops().is_ok_and(|o| o.is_empty())
     })
     .await;
-    env.until("returned message unread in the local Inbox", LIMIT, |e| {
-        e.reader()
-            .message(msgs[0].id)
-            .unwrap()
-            .is_some_and(|m| m.folder == inbox_id && !m.is_read)
+    env.until("returned messages unread in the local Inbox", LIMIT, |e| {
+        [&msgs[0], &msgs[3]].iter().all(|x| {
+            e.reader()
+                .message(x.id)
+                .unwrap()
+                .is_some_and(|m| m.folder == inbox_id && !m.is_read)
+        })
     })
     .await;
     assert_eq!(

@@ -109,6 +109,14 @@ export function registerBuiltinActions(openPalette: (prefill?: string) => void, 
       onSelectedLeaves("Reported as phishing", (ids) => run("mail.report", { messages: ids, phishing: true })),
   });
   registerAction({
+    id: "snooze",
+    title: "Snooze (back in the Inbox at a time you pick)",
+    key: "b",
+    enabled: hasMessages,
+    cli: () => `fam mail snooze ${targetArgs()} --until <when>`,
+    run: () => listNav.snooze(),
+  });
+  registerAction({
     id: "delete",
     title: "Delete",
     key: "#",

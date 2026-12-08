@@ -62,7 +62,7 @@ export function MessageList() {
   let shiftTimer: ReturnType<typeof setTimeout> | undefined;
   // The message whose context menu is open, and where; `multi` when it is
   // open for the multiple selection.
-  const [menu, setMenu] = createSignal<{ row: Row; x: number; y: number; multi?: { ids: number[]; accounts: string[] } } | null>(null);
+  const [menu, setMenu] = createSignal<{ row: Row; x: number; y: number; multi?: { ids: number[]; accounts: string[] }; snooze?: boolean } | null>(null);
   // Multiple selection: where Shift ranges start (an index), the message the
   // keyboard cursor is on while nothing is open, and, after the open message
   // or the selection left the list, where to open the next one.
@@ -86,13 +86,19 @@ export function MessageList() {
     // A right click inside the multiple selection keeps it.
     if (!keyboard && under && !(multiPicked() && isPicked(Number(under[1])))) select(Number(under[1]));
     const i = keyboard ? selIndex() : under ? Number(under[1]) : null;
-    const row = i === null ? undefined : rowAt(i);
-    if (i === null || !row) return;
+    if (i !== null) menuAt(i, keyboard ? undefined : { x: e.clientX, y: e.clientY });
+  };
+  /** Opens the message menu for row `i`: at `point`, else under the row (for
+   * the keyboard); `snooze` opens it on the snooze times. */
+  const menuAt = (i: number, point?: { x: number; y: number }, snooze = false) => {
+    const row = rowAt(i);
+    if (!row) return;
     const r = document.getElementById(`msg-${i}`)?.getBoundingClientRect();
     setMenu({
       row: { ...row },
-      x: keyboard && r ? r.left + 24 : e.clientX,
-      y: keyboard && r ? r.bottom : e.clientY,
+      x: point ? point.x : r ? r.left + 24 : 0,
+      y: point ? point.y : r ? r.bottom : 0,
+      snooze,
       // A conversation's row has the menu of a selection: all its messages.
       multi: multiPicked()
         ? { ids: pickedMessages().ids, accounts: [...new Set(picked().values())] }
@@ -311,6 +317,10 @@ export function MessageList() {
     });
     ro.observe(scroller);
     listNav.move = (d) => select((selIndex() ?? -1) + d);
+    listNav.snooze = () => {
+      const i = selIndex();
+      if (i !== null) menuAt(i, undefined, true);
+    };
     listNav.leaving = (ids) => {
       const gone = new Set(ids);
       if (picked().size > 0) {
@@ -608,7 +618,7 @@ export function MessageList() {
           </For>
         </div>
       </div>
-      <Show when={menu()}>{(m) => <MessageMenu row={m().row} multi={m().multi} onOpenReader={openReader} x={m().x} y={m().y} onClose={() => {
+      <Show when={menu()}>{(m) => <MessageMenu row={m().row} multi={m().multi} snoozing={m().snooze} onOpenReader={openReader} x={m().x} y={m().y} onClose={() => {
         setMenu(null);
         scroller.focus();
       }} />}</Show>

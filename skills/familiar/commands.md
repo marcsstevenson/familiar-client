@@ -984,18 +984,18 @@ Saves a new message as a draft with the account's signature and queues it to sen
 
 ## mail.snooze
 
-Hide messages in Snoozed until a time, then bring them back. Access: `write`.
+Hide messages in Snoozed until a time, then bring them back to the Inbox. Access: `write`.
 
 ```
 fam mail snooze <MESSAGES>...
 ```
 
-Moves messages to their account's Snoozed folder (made at the top level the first time), on this device at once and queued for the server. At --until famd moves each one back to the folder it came from, marked unread. famd must be running then; a snooze that comes due while it isn't comes back when it next starts. Snoozing a snoozed message again only changes the time. A message moved out of Snoozed by hand stays where it was put.
+Moves messages to their account's Snoozed folder (made at the top level the first time), on this device at once and queued for the server. At --until famd moves each one to the Inbox (whatever folder it was snoozed from), marked unread. famd must be running then; a snooze that comes due while it isn't comes back when it next starts. Snoozing a snoozed message again only changes the time. A message moved out of Snoozed by hand stays where it was put.
 
 - `--dry-run`: Only show what would change.
 - `MESSAGES` (required, repeatable): Local message IDs.
 - `--tz <tz>`: Time zone for --until (IANA or Windows name; default this computer's).
-- `--until <until>` (required): When they come back: "mon 9am", "tomorrow" (9 am), "tonight" (6 pm), "weekend", "next week", "3h", "2d", "2026-11-21 08:30".
+- `--until <until>` (required): When they come back: "mon 9am", "tomorrow" (9 am), "tonight" (6 pm), "weekend", "next week", "3h", "7d", "2w", "2026-11-21 08:30".
 - `--wait`: Wait until the server has the move (needs famd).
 - `--wait-secs <wait-secs>`: Seconds --wait waits at most (default 60).
 
@@ -1033,7 +1033,7 @@ Bring snoozed messages back now. Access: `write`.
 fam mail unsnooze <MESSAGES>...
 ```
 
-Ends the snooze of each message and moves it out of Snoozed to the folder it came from (the Inbox if that folder is gone, or if it was put in Snoozed by hand).
+Ends the snooze of each message and moves it out of Snoozed to the Inbox.
 
 - `--dry-run`: Only show what would change.
 - `MESSAGES` (required, repeatable): Local message IDs.

@@ -136,8 +136,8 @@ impl Service {
         Ok(out)
     }
 
-    /// Moves messages whose snooze is up back out of Snoozed, marked
-    /// unread, and wakes the op runners. Returns how many came back. A
+    /// Moves messages whose snooze is up out of Snoozed to the Inbox,
+    /// marked unread, and wakes the op runners. Returns how many came back. A
     /// snooze that can't be undone (no Inbox, say) is logged and dropped,
     /// leaving the message in Snoozed.
     pub fn return_due_snoozes(&self) -> usize {
