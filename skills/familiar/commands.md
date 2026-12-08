@@ -297,6 +297,20 @@ Reads a local event by ID, offline. Times use the event's original zone when kno
 
 - `EVENT` (required): Local event ID from cal list.
 
+## config.default-from
+
+Show or set the From address for new messages. Access: `write`.
+
+```
+fam config default-from [ADDRESS]
+```
+
+Sets `[desktop] default_from` in config.toml: the address a new message in the desktop app starts from. It must be an account's address or one of its configured aliases. Replies and forwards keep the address the message was sent to. With no address, shows the current setting; --clear removes it.
+
+- `ADDRESS`: The address new messages start from: an account's address or one of its aliases. Omit to show the current setting.
+- `--clear`: Remove the setting, so new messages start from the first account.
+- `--config <config>`: The config file. Defaults to FAMILIAR_CONFIG, then the platform default.
+
 ## config.path
 
 Show which config file is used. Access: `read`.

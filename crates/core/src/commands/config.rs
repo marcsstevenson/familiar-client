@@ -248,6 +248,115 @@ impl Command for ConfigPath {
     }
 }
 
+/// `fam config default-from`.
+pub struct ConfigDefaultFrom;
+
+/// Input of `fam config default-from`.
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct DefaultFromInput {
+    /// The address new messages start from: an account's address or one of its aliases. Omit to show the current setting.
+    #[schemars(extend("x-positional" = 0))]
+    pub address: Option<String>,
+    /// Remove the setting, so new messages start from the first account.
+    #[serde(default)]
+    pub clear: bool,
+    /// The config file. Defaults to FAMILIAR_CONFIG, then the platform default.
+    pub config: Option<String>,
+}
+
+/// Output of `fam config default-from`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct DefaultFromOutput {
+    /// The default From address, if one is set.
+    pub address: Option<String>,
+    /// The account the address belongs to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account: Option<String>,
+}
+
+/// The account that can send from `address`, and the address as configured.
+fn sender_of(config: &familiar_config::Config, address: &str) -> Option<(String, String)> {
+    config.accounts.iter().find_map(|(name, a)| {
+        std::iter::once(&a.email)
+            .chain(&a.aliases)
+            .find(|x| x.eq_ignore_ascii_case(address))
+            .map(|x| (name.clone(), x.clone()))
+    })
+}
+
+impl Command for ConfigDefaultFrom {
+    type Input = DefaultFromInput;
+    type Output = DefaultFromOutput;
+    const SPEC: CommandSpec = CommandSpec {
+        path: &["config", "default-from"],
+        summary: "Show or set the From address for new messages",
+        description: "Sets `[desktop] default_from` in config.toml: the address a new message in the desktop app starts from. It must be an account's address or one of its configured aliases. Replies and forwards keep the address the message was sent to. With no address, shows the current setting; --clear removes it.",
+        access: Access::Write,
+        errors: &[ErrorKind::Config, ErrorKind::Usage],
+    };
+
+    fn run(
+        &self,
+        _ctx: &Context<'_>,
+        input: DefaultFromInput,
+    ) -> Result<DefaultFromOutput, CommandError> {
+        let config_err = |e: String| CommandError::new(ErrorKind::Config, e);
+        if input.clear && input.address.is_some() {
+            return Err(CommandError::usage("give an address or --clear, not both"));
+        }
+        let (path, _) = resolve(&ConfigPathInput {
+            path: input.config.clone(),
+        })?;
+        let config = familiar_config::load(&path).map_err(|e| config_err(e.to_string()))?;
+        if input.clear {
+            familiar_config::ConfigDocument::update(&path, |doc| {
+                doc.remove(&["desktop", "default_from"]);
+                Ok(())
+            })
+            .map_err(|e| config_err(e.0))?;
+            return Ok(DefaultFromOutput {
+                address: None,
+                account: None,
+            });
+        }
+        let Some(address) = input.address.as_deref().map(str::trim) else {
+            let address = config.desktop.default_from.clone();
+            let account = address
+                .as_deref()
+                .and_then(|a| sender_of(&config, a))
+                .map(|(n, _)| n);
+            return Ok(DefaultFromOutput { address, account });
+        };
+        let Some((account, address)) = sender_of(&config, address) else {
+            return Err(CommandError::usage(format!(
+                "{address} isn't an account address or alias in config.toml; \
+                 add it under `aliases` for its account first"
+            )));
+        };
+        familiar_config::ConfigDocument::update(&path, |doc| {
+            doc.set(&["desktop", "default_from"], address.as_str())
+        })
+        .map_err(|e| config_err(e.0))?;
+        Ok(DefaultFromOutput {
+            address: Some(address),
+            account: Some(account),
+        })
+    }
+
+    fn render_text(&self, o: &DefaultFromOutput) -> String {
+        match (&o.address, &o.account) {
+            (Some(a), Some(n)) => format!("New messages start from {a} ({n})"),
+            (Some(a), None) => {
+                format!(
+                    "default_from is {a}, which no account can send from; new messages start from the first account"
+                )
+            }
+            (None, _) => "No default From; new messages start from the first account".into(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use crate::Registry;
@@ -353,5 +462,35 @@ mod tests {
             | Access::Delete
             | Access::Rules => {}
         }
+    }
+
+    #[test]
+    fn default_from_sets_shows_and_clears() {
+        let p = temp_file("default-from", EXAMPLE);
+        let run = |input: serde_json::Value| Registry::builtin().run("config.default-from", input);
+        let shown = run(json!({"config": p})).unwrap();
+        assert_eq!(shown.json["address"], serde_json::Value::Null);
+
+        let email = familiar_config::load(&p).unwrap().accounts["parklands"]
+            .email
+            .clone();
+        let set = run(json!({"config": p, "address": email.to_uppercase()})).unwrap();
+        assert_eq!(set.json["address"], email.as_str());
+        assert_eq!(set.json["account"], "parklands");
+        let cfg = familiar_config::load(&p).unwrap();
+        assert_eq!(cfg.desktop.default_from.as_deref(), Some(email.as_str()));
+        assert_eq!(
+            run(json!({"config": p})).unwrap().json["account"],
+            "parklands"
+        );
+
+        let err = run(json!({"config": p, "address": "nobody@example.org"})).unwrap_err();
+        assert_eq!(err.kind, crate::ErrorKind::Usage);
+
+        run(json!({"config": p, "clear": true})).unwrap();
+        assert_eq!(
+            familiar_config::load(&p).unwrap().desktop.default_from,
+            None
+        );
     }
 }

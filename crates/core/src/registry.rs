@@ -176,6 +176,7 @@ impl Registry {
         r.register(crate::commands::schema::SchemaCmd);
         r.register(crate::commands::config::ConfigValidate);
         r.register(crate::commands::config::ConfigPath);
+        r.register(crate::commands::config::ConfigDefaultFrom);
         r.register(crate::commands::auth::AuthLogin);
         r.register(crate::commands::auth::AuthStatus);
         r.register(crate::commands::account::Init);

@@ -845,6 +845,22 @@ export type DaemonInfo = {
   version?: string | null;
 };
 
+export type DefaultFromInput = {
+  /** The address new messages start from: an account's address or one of its aliases. Omit to show the current setting. */
+  address?: string | null;
+  /** Remove the setting, so new messages start from the first account. */
+  clear?: boolean;
+  /** The config file. Defaults to FAMILIAR_CONFIG, then the platform default. */
+  config?: string | null;
+};
+
+export type DefaultFromOutput = {
+  /** The account the address belongs to. */
+  account?: string | null;
+  /** The default From address, if one is set. */
+  address?: string | null;
+};
+
 export type DraftCreateInput = {
   /** The account to write from (config name or address); needed with more than one. */
   account?: string | null;
@@ -2166,6 +2182,8 @@ export interface Commands {
   "cal.search": { input: CalSearchInput; output: Array_of_CalEvent };
   /** Show an event, its guests, reminder and notes preview */
   "cal.show": { input: CalShowInput; output: CalShowOutput };
+  /** Show or set the From address for new messages */
+  "config.default-from": { input: DefaultFromInput; output: DefaultFromOutput };
   /** Show which config file is used */
   "config.path": { input: ConfigPathInput; output: ConfigPathOutput };
   /** Check config.toml for errors */
@@ -2304,6 +2322,7 @@ export const COMMAND_NAMES = [
   "cal.rsvp",
   "cal.search",
   "cal.show",
+  "config.default-from",
   "config.path",
   "config.validate",
   "contacts.create",

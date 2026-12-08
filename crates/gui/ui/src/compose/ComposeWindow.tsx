@@ -20,7 +20,7 @@ import { PlainEditor, RichEditor, insertImage } from "./Editor";
 import { bodyOf, htmlToText, isBlank, ownSignature, plainToRich, serialize, setSignature, showCids } from "./html";
 import { type ComposeInfo, type FileInfo, type Identity, composeInfo, fileInfo, pickFiles } from "./ipc";
 import { type RecipientField, Recipients, addressOf, looksValid } from "./Recipients";
-import { choose, preferences } from "../preferences";
+import { preferences } from "../preferences";
 import { type ComposeSpec, inlineSavers, openDraftWindow } from "./spec";
 import { type Field, type SigChoice, type WorkingCopy, rememberEditor } from "./recovery";
 import "./compose.css";
@@ -366,7 +366,7 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
   const fromChoices = () => settings().identities.flatMap((i) => [i.email, ...i.aliases].map((addr) => ({ i, addr })));
 
   /** The configured default From, if it is still one of the choices. */
-  function defaultFrom(ids = settings().identities) {
+  function defaultFrom(ids: Identity[]) {
     const want = preferences().default_from?.toLowerCase();
     if (!want) return undefined;
     for (const i of ids) {
@@ -375,12 +375,6 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
     }
     return undefined;
   }
-  /** The address this message is sent from now. */
-  const currentFrom = () => from() ?? identity()?.email;
-  const isDefaultFrom = () => {
-    const d = defaultFrom();
-    return !!d && d.addr.toLowerCase() === currentFrom()?.toLowerCase();
-  };
 
   function chooseFrom(value: string) {
     const [key, addr] = value.split("\n");
@@ -796,17 +790,6 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
                   )}
                 </For>
               </select>
-            </Show>
-            <Show when={fromChoices().length > 1 && identity()}>
-              <button
-                type="button"
-                class="link compose-default-from"
-                disabled={isDefaultFrom()}
-                title={isDefaultFrom() ? "New messages start from this address" : "Start new messages from this address"}
-                onClick={() => choose({ default_from: currentFrom() })}
-              >
-                {isDefaultFrom() ? "Default" : "Make default"}
-              </button>
             </Show>
             <span class="compose-spacer" />
             <Show when={!showCc()}>
