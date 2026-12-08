@@ -13,7 +13,7 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { type CommandError, isCommandError, run, type UiInfo } from "../api";
 import { TitleBar } from "../TitleBar";
 import { openMessage } from "../reading/api";
-import { removeFromList } from "../state";
+import { notify, removeFromList } from "../state";
 import { quotedHeaders, quotedHtml, quotedRecipients } from "../reading/quoted";
 import { type Attachment, createdDraft, loadDraft } from "./draft";
 import { PlainEditor, RichEditor, insertImage } from "./Editor";
@@ -640,7 +640,8 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
     onCleanup(() => {
       const now = id();
       if (now != null && inlineSavers.get(now) === flush) inlineSavers.delete(now);
-      void flush().catch(() => {});
+      // The editor is gone: say so rather than drop the text silently.
+      void flush().catch((e) => notify(`The draft wasn't saved: ${errorText(e)}`, true));
     });
   }
 
