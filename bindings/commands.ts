@@ -1610,7 +1610,7 @@ export type MailSnoozeInput = {
   messages: Array<number>;
   /** Time zone for --until (IANA or Windows name; default this computer's). */
   tz?: string | null;
-  /** When they come back: "mon 9am", "tomorrow" (9 am), "tonight" (6 pm), "weekend", "next week", "3h", "2d", "2026-11-21 08:30". */
+  /** When they come back: "mon 9am", "tomorrow" (9 am), "tonight" (6 pm), "weekend", "next week", "3h", "7d", "2w", "2026-11-21 08:30". */
   until: string;
   /** Wait until the server has the move (needs famd). */
   wait?: boolean;
@@ -2266,7 +2266,7 @@ export interface Commands {
   "mail.search": { input: MailSearchInput; output: MailSearchOutput };
   /** Write and send a message */
   "mail.send": { input: MailSendInput; output: WriteOutput };
-  /** Hide messages in Snoozed until a time, then bring them back */
+  /** Hide messages in Snoozed until a time, then bring them back to the Inbox */
   "mail.snooze": { input: MailSnoozeInput; output: SnoozeOutput };
   /** List snoozed messages and when they come back */
   "mail.snoozed": { input: MailSnoozedInput; output: SnoozedOutput };

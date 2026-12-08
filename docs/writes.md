@@ -129,26 +129,29 @@ labels as folders (`crates/daemon/src/gmail_ops.rs`):
 `fam mail snooze` (and Snooze… in the message list's right-click menu)
 moves messages to the account's **Snoozed** folder, made at the top level
 the first time like any other folder, so Outlook on the web and phones see
-them out of the Inbox too. The store's `snoozes` table (schema 7) keeps when
-each comes back and the folder it came from.
+them out of the Inbox too. Any message can be snoozed, from any folder. The
+store's `snoozes` table (schema 7) keeps when each comes back.
 
 - **Times** (`--until`, read in `--tz`, default this computer's zone):
-  `3h`, `2d`, `1w`, `90m` from now; `tonight` (6 pm); `tomorrow`,
+  `3h`, `7d`, `1w`, `90m` from now; `tonight` (6 pm); `tomorrow`,
   `weekend` (Saturday) and `next week` (Monday) at 9 am; or anything
   `fam cal add --start` takes (`mon 9am`, `fri 2pm`, `21 nov 8am`,
   `2026-11-21 08:30`; a date alone is 9 am). A day name whose time today
   has passed is next week's. A time gone by is refused.
 - **Coming back.** famd looks every 30 s (and at start) and moves each due
-  message back to the folder it came from (the Inbox if that folder is gone
-  or it was put in Snoozed by hand), marked unread, through the op queue.
+  message to the **Inbox**, whatever folder it was snoozed from, marked
+  unread, through the op queue.
   **famd has to be running**: with the computer off nothing comes back
   until famd next starts, and then everything due comes back at once.
   Graph keeps the message's received time, so it comes back in its old
   place in the list; unread is what makes it stand out.
 - **Changing your mind.** Snoozing a snoozed message again only changes
-  the time. `fam mail unsnooze` brings it back now (read state kept). A
-  message moved out of Snoozed by hand, here or in another app, stays where
-  it was put when its time comes; the snooze just ends.
+  the time. `fam mail unsnooze` brings it to the Inbox now (read state
+  kept). A message moved out of Snoozed by hand, here or in another app,
+  stays where it was put when its time comes; the snooze just ends.
+- **In the app.** Snooze… in the message's right-click menu (or press
+  **b**) offers ready-made times, In a week among them, or takes any time
+  `--until` reads.
 
 ## Compose and send (WP 2.3)
 

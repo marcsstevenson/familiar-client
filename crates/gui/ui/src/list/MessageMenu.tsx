@@ -20,6 +20,8 @@ export function MessageMenu(props: {
   onOpenReader?: (row: Row) => void;
   /** Shows "Add to calendar…" first (the reading pane's More actions). */
   onAddToCalendar?: () => void;
+  /** Opens on the snooze times (the snooze key). */
+  snoozing?: boolean;
 }) {
   // A copy: the menu closes (and its props go stale) before a command runs.
   const row = { ...props.row };
@@ -34,7 +36,7 @@ export function MessageMenu(props: {
     const r = box.getBoundingClientRect();
     box.style.left = `${Math.max(4, Math.min(props.x, window.innerWidth - r.width - 4))}px`;
     box.style.top = `${Math.max(4, Math.min(props.y, window.innerHeight - r.height - 4))}px`;
-    box.querySelector<HTMLElement>("button")?.focus();
+    box.querySelector<HTMLElement>(props.snoozing ? ".snooze-choices button" : "button")?.focus();
   });
 
   async function act(label: string, job: () => Promise<unknown>) {
@@ -63,7 +65,7 @@ export function MessageMenu(props: {
   }
 
   // The snooze choices open in place of the menu's lower part.
-  const [snoozing, setSnoozing] = createSignal(false);
+  const [snoozing, setSnoozing] = createSignal(props.snoozing ?? false);
   const [when, setWhen] = createSignal("");
 
   function snooze(until: string, at?: string) {
@@ -191,7 +193,7 @@ export function MessageMenu(props: {
           {(t) => (
             <button
               role="menuitem"
-              title={`Snoozed until ${snoozeLabel(t())}; bring it back to where it was now`}
+              title={`Snoozed until ${snoozeLabel(t())}; bring it back to the Inbox now`}
               onClick={() => leave("Unsnoozed", () => run("mail.unsnooze", { messages: ids }))}
             >
               Unsnooze
@@ -201,13 +203,13 @@ export function MessageMenu(props: {
         <button
           role="menuitem"
           aria-expanded={snoozing()}
-          title="Move it to Snoozed; it comes back, unread, at the time you pick (while Familiar is running)"
+          title="Move it to Snoozed; it comes back to the Inbox, unread, at the time you pick (while Familiar is running)"
           onClick={() => {
             setSnoozing(!snoozing());
             box.querySelector<HTMLElement>(".snooze-choices button")?.focus();
           }}
         >
-          {row.snoozed_until ? "Snooze until another time…" : "Snooze…"}
+          {row.snoozed_until ? "Snooze until another time…" : "Snooze…"}<MenuKey id="snooze" />
         </button>
         <Show when={snoozing()}>
           <div class="snooze-choices">
@@ -228,7 +230,7 @@ export function MessageMenu(props: {
               <input
                 type="text"
                 aria-label="Snooze until"
-                placeholder="fri 2pm, 3h, 21 nov 8am"
+                placeholder="fri 2pm, 3h, 7d, 21 nov 8am"
                 value={when()}
                 onInput={(e) => setWhen(e.currentTarget.value)}
                 onKeyDown={(e) => e.stopPropagation()}

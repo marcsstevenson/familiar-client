@@ -2,8 +2,8 @@
 //! Snoozed messages (schema version 7).
 //!
 //! Snoozing moves a message into the account's [`SNOOZED`] folder and keeps
-//! a row here saying when it comes back and where to. famd looks for rows
-//! that are due and moves those messages back. The row is deleted with its
+//! a row here saying when it comes back. famd looks for rows that are due
+//! and moves those messages to the Inbox. The row is deleted with its
 //! message.
 
 use crate::model::{FolderId, MessageId};
@@ -22,7 +22,8 @@ pub struct Snooze {
     pub message: MessageId,
     /// When it comes back (Unix seconds).
     pub until: i64,
-    /// Where it goes back to; `None` when that folder is gone (the Inbox then).
+    /// The folder it was snoozed from (`None` when that folder is gone).
+    /// Kept for reference: snoozed mail always comes back to the Inbox.
     pub return_folder: Option<FolderId>,
 }
 
