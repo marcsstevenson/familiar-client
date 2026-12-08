@@ -782,6 +782,8 @@ impl CalendarSync {
         report.full_round |= full;
 
         loop {
+            // Before the request: see `WriteTx::busy_targets`.
+            let since = now();
             let mut page = self
                 .api
                 .event_delta_page(
@@ -800,7 +802,7 @@ impl CalendarSync {
             let (up, rm) = w.write(|tx| {
                 let (mut up, mut rm) = (0, 0);
                 // Events with changes still queued keep their local state.
-                let busy = tx.open_op_targets(acc)?;
+                let busy = tx.busy_targets(acc, since)?;
                 let held = |id: &str, master: Option<&str>| -> familiar_store::Result<bool> {
                     if master.is_some_and(|m| busy.contains(&familiar_store::series_target(m))) {
                         return Ok(true);

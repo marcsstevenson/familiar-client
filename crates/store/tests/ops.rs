@@ -164,3 +164,41 @@ fn idempotency_keys_are_unique_and_done_ops_can_be_pruned() {
     );
     assert_eq!(w.write(|tx| tx.prune_done_ops(i64::MAX)).unwrap(), 100);
 }
+
+#[test]
+fn sync_leaves_alone_targets_of_open_ops_and_of_ops_done_since_its_fetch() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut w = Writer::open(dir.path()).unwrap();
+    let a = account(&mut w, "hotmail");
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64
+    };
+    w.write(|tx| {
+        let open = tx.enqueue_op(&op(a, "move", "m1"))?;
+        let done = tx.enqueue_op(&op(a, "move", "m2"))?;
+        let failed = tx.enqueue_op(&op(a, "move", "m3"))?;
+        // A sync fetch starts here, before m2's move lands.
+        let since = now();
+        assert_eq!(tx.claim_op(i64::MAX)?.unwrap().id, open);
+        assert_eq!(tx.claim_op(i64::MAX)?.unwrap().id, done);
+        assert_eq!(tx.claim_op(i64::MAX)?.unwrap().id, failed);
+        tx.complete_op(done)?;
+        tx.fail_op(failed, "403")?;
+
+        let busy = |since| -> Result<Vec<String>> {
+            let mut t: Vec<String> = tx.busy_targets(a, since)?.into_iter().collect();
+            t.sort();
+            Ok(t)
+        };
+        // m1 is in flight. m2 landed after the fetch began, so the fetched
+        // copy may predate it. A failed op is undone locally, so m3 is free.
+        assert_eq!(busy(since)?, ["m1", "m2"]);
+        // A fetch that began after m2 landed has the server's view of it.
+        assert_eq!(busy(now() + 1)?, ["m1"]);
+        Ok(())
+    })
+    .unwrap();
+}

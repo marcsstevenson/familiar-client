@@ -167,6 +167,8 @@ impl GmailSync {
         priority: Priority,
     ) -> Result<LabelReport> {
         let acc = self.account;
+        // Before the request: see `WriteTx::busy_targets`.
+        let since = now();
         let mut labels: Vec<GmailLabel> = self
             .api
             .labels(priority)
@@ -206,7 +208,7 @@ impl GmailSync {
         }
         drop(reader);
         w.write(|tx| {
-            let busy = tx.open_op_targets(acc)?;
+            let busy = tx.busy_targets(acc, since)?;
             let all_mail = tx.ensure_all_mail(acc)?;
             for l in &labels {
                 if let Some(f) = tx.folder_by_remote(acc, &l.id)? {
@@ -341,6 +343,7 @@ impl GmailSync {
             pages: 1,
             ..Default::default()
         };
+        let since = now();
         let page = self
             .api
             .list(None, None, self.page_size, token.as_deref(), priority)
@@ -350,7 +353,7 @@ impl GmailSync {
             seen.extend(ids.iter().cloned());
         }
         let got = self.fetch_metadata(&ids, priority).await?;
-        report.upserted += self.store_headers(w, &got, priority).await?;
+        report.upserted += self.store_headers(w, &got, since, priority).await?;
         match page.next_page_token {
             Some(next) => {
                 let mark = if resync {
@@ -383,11 +386,13 @@ impl GmailSync {
     }
 
     /// Stores headers, each in its primary folder. Labels the store doesn't
-    /// know yet bring the label tree up to date first.
+    /// know yet bring the label tree up to date first. `since` is when the
+    /// fetch of `msgs` began (see `WriteTx::busy_targets`).
     async fn store_headers<W: StoreWriter>(
         &mut self,
         w: &mut W,
         msgs: &[GmailMessage],
+        since: i64,
         priority: Priority,
     ) -> Result<usize> {
         let mut folders = self.folder_ids(w)?;
@@ -404,7 +409,7 @@ impl GmailSync {
         let acc = self.account;
         let mut n = 0;
         w.write(|tx| {
-            let busy = tx.open_op_targets(acc)?;
+            let busy = tx.busy_targets(acc, since)?;
             for m in msgs {
                 let primary = primary_label(&m.label_ids, &names);
                 let Some(&folder) = folders.get(primary).or_else(|| folders.get(ALL_MAIL)) else {
@@ -454,7 +459,7 @@ impl GmailSync {
             }
         }
         drop(reader);
-        delete_local(w, acc, &gone)
+        delete_local(w, acc, &gone, now())
     }
 
     async fn history_round<W: StoreWriter>(
@@ -472,6 +477,7 @@ impl GmailSync {
         let mut changed: Vec<String> = Vec::new();
         let mut seen: HashSet<String> = HashSet::new();
         let mut deleted: HashSet<String> = HashSet::new();
+        let since = now();
         let latest = loop {
             let page = self.api.history(start, token.as_deref(), priority).await?;
             report.pages += 1;
@@ -513,8 +519,8 @@ impl GmailSync {
             }
             Ok(ids)
         })?;
-        report.deleted += delete_local(w, acc, &gone)?;
-        report.upserted += self.store_headers(w, &got, priority).await?;
+        report.deleted += delete_local(w, acc, &gone, since)?;
+        report.upserted += self.store_headers(w, &got, since, priority).await?;
         w.write(|tx| tx.set_sync_state(acc, HISTORY_RESOURCE, None, Some(&latest), now()))?;
         Ok(report)
     }
@@ -596,13 +602,19 @@ pub fn store_body<W: StoreWriter>(w: &mut W, message: MessageId, raw: &[u8]) -> 
     })?)
 }
 
-/// Deletes local messages, except ones with local changes still queued.
-fn delete_local<W: StoreWriter>(w: &mut W, acc: AccountId, ids: &[MessageId]) -> Result<usize> {
+/// Deletes local messages, except ones with local changes still queued or
+/// landed since `since` (see `WriteTx::busy_targets`).
+fn delete_local<W: StoreWriter>(
+    w: &mut W,
+    acc: AccountId,
+    ids: &[MessageId],
+    since: i64,
+) -> Result<usize> {
     if ids.is_empty() {
         return Ok(0);
     }
     Ok(w.write(|tx: &WriteTx<'_>| {
-        let busy = tx.open_op_targets(acc)?;
+        let busy = tx.busy_targets(acc, since)?;
         let mut n = 0;
         for &id in ids {
             if !busy.contains(&familiar_store::message_target(id)) {
