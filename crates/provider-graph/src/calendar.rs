@@ -800,9 +800,7 @@ impl CalendarSync {
             let (up, rm) = w.write(|tx| {
                 let (mut up, mut rm) = (0, 0);
                 // Events with changes still queued keep their local state.
-                // Open ops only (`i64::MAX`): the round's cleanup deletes events it
-                // didn't store, so skipping one whose op just landed would drop it.
-                let busy = tx.busy_targets(acc, i64::MAX)?;
+                let busy = tx.open_op_targets(acc)?;
                 let held = |id: &str, master: Option<&str>| -> familiar_store::Result<bool> {
                     if master.is_some_and(|m| busy.contains(&familiar_store::series_target(m))) {
                         return Ok(true);
