@@ -297,6 +297,8 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
         setSignature(editor!, sigHtml());
       } else if (spec.kind === "draft") {
         setOpened(true);
+        // An inline editor of this draft that just closed may still be saving.
+        if (props.inline) await inlineSavers.get(spec.draft)?.().catch(() => {});
         await openDraft(spec.draft, false);
       } else if (spec.kind === "quoted") {
         // An embedded header has no server message ID. Start a draft on the
@@ -660,9 +662,13 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
     }));
     onCleanup(() => {
       const now = id();
-      if (now != null && inlineSavers.get(now) === flush) inlineSavers.delete(now);
       // The editor is gone: say so rather than drop the text silently.
-      void flush().catch((e) => notify(`The draft wasn't saved: ${errorText(e)}`, true));
+      const last = flush().catch((e) => notify(`The draft wasn't saved: ${errorText(e)}`, true));
+      if (now == null || inlineSavers.get(now) !== flush) return;
+      // The next editor of this draft (back to it, or Pop out) loads after this save.
+      const waiting = () => last;
+      inlineSavers.set(now, waiting);
+      void last.then(() => { if (inlineSavers.get(now) === waiting) inlineSavers.delete(now); });
     });
   }
 
