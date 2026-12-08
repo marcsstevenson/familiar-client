@@ -24,6 +24,7 @@ export const COMMAND_SURFACE = {
   "cal.show": "palette",
   "cal.propose": "palette",
   "cal.rsvp": "palette",
+  "config.default-from": "terminal", // a one-time setting: config.toml or fam
   "config.path": "palette",
   "config.validate": "palette",
   "contacts.create": "palette",
