@@ -35,6 +35,8 @@ export type DesktopPreferences = {
   sort: import("./list/api").Sort;
   unread_only: boolean;
   day_panel_open: boolean;
+  /** The address new messages start from: an account address or alias. */
+  default_from: string;
 };
 
 export type UiInfo = {

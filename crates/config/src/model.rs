@@ -92,6 +92,10 @@ pub struct Desktop {
     /// Show the day panel beside mail.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub day_panel_open: Option<bool>,
+    /// Address a new message is sent from: an account's address or one of
+    /// its aliases. Replies keep the address they were sent to.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_from: Option<String>,
 }
 
 /// Resizable pane widths in pixels.
