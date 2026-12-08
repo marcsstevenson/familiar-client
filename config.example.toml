@@ -29,6 +29,7 @@ sort = "newest"            # newest, oldest, from or subject
 unread_only = false
 day_panel_open = false
 calendar_view = "Week"     # Day, 3-day, Week, Fortnight, Month or Agenda
+# default_from = "me@example.org"  # From for new messages: an account address or alias
 collapsed = []             # "a:<account>" or "f:<account>:<provider folder ID>"
 hidden_calendars = []      # Disabled in Configure: "<account>:<provider calendar ID>"
 muted_calendars = []       # Events hidden with a calendar pill, using the same key

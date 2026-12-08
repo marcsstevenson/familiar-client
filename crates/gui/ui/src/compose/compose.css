@@ -34,6 +34,10 @@
 .compose-main button:disabled {
   opacity: 0.5;
 }
+.compose-main button.compose-default-from:disabled {
+  color: var(--text-muted);
+  opacity: 1;
+}
 .compose input,
 .compose select,
 .compose textarea {

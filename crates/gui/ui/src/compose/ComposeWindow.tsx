@@ -20,6 +20,7 @@ import { PlainEditor, RichEditor, insertImage } from "./Editor";
 import { bodyOf, htmlToText, isBlank, ownSignature, plainToRich, serialize, setSignature, showCids } from "./html";
 import { type ComposeInfo, type FileInfo, type Identity, composeInfo, fileInfo, pickFiles } from "./ipc";
 import { type RecipientField, Recipients, addressOf, looksValid } from "./Recipients";
+import { choose, preferences } from "../preferences";
 import { type ComposeSpec, inlineSavers, openDraftWindow } from "./spec";
 import { type Field, type SigChoice, type WorkingCopy, rememberEditor } from "./recovery";
 import "./compose.css";
@@ -286,8 +287,11 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
         if (copy.dirty && !copy.sending) touch(...copy.edited);
       } else if (spec.kind === "new") {
         const ids = info.identities;
-        const pick = spec.account ? ids.find((i) => i.key === spec.account || i.email === spec.account) : ids[0];
+        const def = defaultFrom(ids);
+        const pick = spec.account ? ids.find((i) => i.key === spec.account || i.email === spec.account) : def?.i ?? ids[0];
         setAccount(pick?.key ?? spec.account ?? null);
+        // The default address, when it belongs to the account this message is on.
+        if (def && def.i === pick && def.addr.toLowerCase() !== pick.email.toLowerCase()) setFrom(def.addr);
         setTo(spec.to ?? []);
         editor!.innerHTML = "<div><br></div>";
         setSignature(editor!, sigHtml());
@@ -358,6 +362,23 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
   /** A From choice: `<account key>\n<address>`. */
   const fromValue = (key: string, addr: string) => `${key}\n${addr}`;
   const fromChoices = () => settings().identities.flatMap((i) => [i.email, ...i.aliases].map((addr) => ({ i, addr })));
+
+  /** The configured default From, if it is still one of the choices. */
+  function defaultFrom(ids = settings().identities) {
+    const want = preferences().default_from?.toLowerCase();
+    if (!want) return undefined;
+    for (const i of ids) {
+      const addr = [i.email, ...i.aliases].find((a) => a.toLowerCase() === want);
+      if (addr) return { i, addr };
+    }
+    return undefined;
+  }
+  /** The address this message is sent from now. */
+  const currentFrom = () => from() ?? identity()?.email;
+  const isDefaultFrom = () => {
+    const d = defaultFrom();
+    return !!d && d.addr.toLowerCase() === currentFrom()?.toLowerCase();
+  };
 
   function chooseFrom(value: string) {
     const [key, addr] = value.split("\n");
@@ -769,6 +790,17 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
                   )}
                 </For>
               </select>
+            </Show>
+            <Show when={fromChoices().length > 1 && identity()}>
+              <button
+                type="button"
+                class="link compose-default-from"
+                disabled={isDefaultFrom()}
+                title={isDefaultFrom() ? "New messages start from this address" : "Start new messages from this address"}
+                onClick={() => choose({ default_from: currentFrom() })}
+              >
+                {isDefaultFrom() ? "Default" : "Make default"}
+              </button>
             </Show>
             <span class="compose-spacer" />
             <Show when={!showCc()}>
