@@ -199,7 +199,7 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
               <FolderItem
                 name={sharedNames().has(f.name.toLowerCase()) ? `${f.name} · ${f.account}` : f.name}
                 title={`${f.path} (${f.account})`}
-                unread={f.unread}
+                {...countOf(f)}
                 depth={0}
                 color={f.color}
                 selected={selectedFolder() === f.id && searchQuery() === null}
@@ -258,7 +258,7 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
                   {(f) => (
                     <FolderItem
                       name={f.name}
-                      unread={f.unread}
+                      {...countOf(f)}
                       depth={f.depth}
                       expanded={parents(rows()).has(f.id) ? !collapsed().has(folderKey(f)) : undefined}
                       onToggle={(open) => setOpen(folderKey(f), open)}
@@ -297,6 +297,12 @@ export function FolderTree(props: { views: { name: string; query: string }[] }) 
   );
 }
 
+/** The count beside a folder: unread mail, but every draft in Drafts, read
+ * or not, as Outlook shows it. */
+function countOf(f: FolderRow): { unread: number; countLabel?: string; quiet?: boolean } {
+  return f.well_known === "drafts" ? { unread: f.total, countLabel: "drafts", quiet: true } : { unread: f.unread };
+}
+
 function FolderItem(props: {
   name: string;
   unread: number;
@@ -316,6 +322,8 @@ function FolderItem(props: {
   title?: string;
   /** What the count is, for screen readers (default "unread"). */
   countLabel?: string;
+  /** The count doesn't make the name bold (it isn't unread mail). */
+  quiet?: boolean;
   /** Set for a folder that can be dragged to a new place among `group`. */
   move?: {
     id: number;
@@ -338,7 +346,7 @@ function FolderItem(props: {
       class="folder-item"
       classList={{
         selected: props.selected,
-        unread: props.unread > 0,
+        unread: props.unread > 0 && !props.quiet,
         "drop-target": over(),
         "drop-before": edge() === "before",
         "drop-after": edge() === "after",
