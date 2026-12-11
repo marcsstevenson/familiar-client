@@ -190,3 +190,6 @@ td code { white-space: nowrap; font-size: 13px; }
   .privacy-callout { grid-template-columns: 1fr; }
   .card { padding: 22px; }
 }
+.grid-3 { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 1000px) { .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 860px) { .grid-3 { grid-template-columns: 1fr; } }

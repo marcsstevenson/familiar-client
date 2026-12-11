@@ -21,6 +21,7 @@
       <a class="brand" href="/"><svg class="kea" viewBox="0 0 100 100" width="32" height="32" aria-hidden="true"><defs> <clipPath id="brand-badge"> <circle cx="50" cy="50" r="46.7" /> </clipPath> <clipPath id="brand-profile"> <path d="M-10 1 C9 2 30 5 49 16 C46 11 42 7 37 4 C56 8 69 22 73 36 C74 40 74 44 75 48 C82 55 86 63 84 71 C82 78 74 85 64 87 C68 81 72 74 71 68 C64 68 58 66 51 64 C44 68 41 75 41 83 C41 92 43 99 47 105 L-10 105 Z" /> </clipPath> </defs> <g clip-path="url(#brand-badge)"> <g clip-path="url(#brand-profile)"> <path fill="currentColor" fill-rule="evenodd" d="M0 0 H100 V100 H0 Z M-12 8 C15 6 45 8 64 24 C37 17 10 18 -12 23 Z M-12 30 C7 25 24 27 29 33 C17 34 4 40 -12 43 Z M-12 52 C7 47 30 47 45 53 C27 57 14 66 7 75 L-12 70 Z M1 81 C10 74 23 70 33 69 C26 78 25 87 27 96 C14 93 6 88 1 81 Z M33 34.5 C33 27.9 38.8 23.9 45.8 23.9 C53.1 23.9 58.6 28.4 58.6 34.9 C58.6 41.5 53.1 46.2 46 46.2 C38.8 46.2 33 41.4 33 34.5 Z M40.5 34.4 A6.4 6.4 0 1 0 53.3 34.4 A6.4 6.4 0 1 0 40.5 34.4 Z M62 46.5 C70 46 77 51 80 59 C72 60 65 54 62 46.5 Z" /> </g> </g> <circle cx="50" cy="50" r="46.7" fill="none" stroke="currentColor" stroke-width="5.6" /></svg>Familiar</a>
       <nav class="nav">
         <a class="hide-sm" href="#features">Features</a>
+        <a class="hide-sm" href="#ai">AI</a>
         <a class="hide-sm" href="#agents">For AI agents</a>
         <a href="/privacy">Privacy</a>
         <a href="https://github.com/marcsstevenson/familiar-client">GitHub</a>
@@ -34,7 +35,7 @@
         <div>
           <span class="eyebrow">Local-first mail and calendar</span>
           <h1>Your mail, on <span class="accent">your</span> computer. Instantly.</h1>
-          <p class="lede">Familiar is a desktop mail and calendar client that keeps everything in a local store, so every screen opens in milliseconds and works offline. It has a complete command line, so you and the AI tools you choose can use it too.</p>
+          <p class="lede">Familiar is a desktop mail and calendar client that opens every screen in milliseconds. Snooze mail, get reminded when nobody replies, turn emails into calendar events and catch scams before you click, with the AI you already use doing the reading.</p>
           <div class="cta">
             <a class="btn btn-primary" href="https://github.com/marcsstevenson/familiar-client">Get Familiar on GitHub</a>
             <a class="btn btn-ghost" href="/privacy">How your data is handled</a>
@@ -48,28 +49,107 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Why Familiar</h2>
+          <p>The things a busy inbox actually needs, built into a client that is fast, private and yours to script.</p>
+        </div>
+        <div class="grid grid-3">
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></div>
+            <h3>Snooze</h3>
+            <p>Not now? Snooze a message until tonight, tomorrow, the weekend, next week or any time you type. It leaves your inbox and comes back to the top, unread, when it is due.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
+            <h3>Remind me if nobody replies</h3>
+            <p>Set a reminder as you send. If no one has answered after the days you chose, the message turns up in your Follow up list. A reply clears it on its own.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4z"/><path d="M22 2 11 13"/></svg></div>
+            <h3>Send later</h3>
+            <p>Write tonight, deliver at 8 am. Your mail server holds the message and sends it on time, so it goes out even if your computer is asleep or off.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg></div>
+            <h3>Events from email</h3>
+            <p>A booking confirmation, a school notice, a ticket in a PDF: Familiar finds the dates, times and places and proposes the events. You check them, pick a calendar and answer invitations in the same step.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></div>
+            <h3>Email and calendar, linked</h3>
+            <p>An event made from an email remembers where it came from. Open the event and jump to the email; open the email and see its events. No more hunting for the message with the booking number.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M12 8v4M12 16h.01"/></svg></div>
+            <h3>AI spam and scam check</h3>
+            <p>Familiar checks the hard facts (did the sender pass authentication, is the domain a lookalike of one you write to, have they written before) and an AI weighs them into spam and scam scores. New mail can be checked as it arrives, and likely scams get a warning badge.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg></div>
+            <h3>Report and block for good</h3>
+            <p>Report junk or phishing to Microsoft in one click. Tick a box and Familiar keeps reporting future junk from that sender, or their whole domain, without being asked.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg></div>
+            <h3>Processed, in one tick</h3>
+            <p>Done with a message but want to keep it? One tick files it in your account's Processed folder, so the inbox holds only what still needs you.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 13h5"/></svg></div>
+            <h3>Conversations, readable</h3>
+            <p>A whole conversation reads as one, with quoted text folded away and replies gathered from every folder. Drafts open for editing right where you are reading.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="ai" class="band">
+      <div class="wrap split">
+        <div>
+          <span class="eyebrow">Bring your own AI</span>
+          <h2 style="margin-top:16px">Gets smarter as your AI does</h2>
+          <p style="color:var(--ink-2)">Familiar has no AI model of its own and no AI servers. Its smart features ask the AI tool you already use, Claude Code or OpenAI Codex, running on your own computer with your own subscription.</p>
+          <ul class="list">
+            <li><strong>Better models, better Familiar.</strong> When Claude or ChatGPT improves, event finding and scam checks improve the same day. Nothing to update.</li>
+            <li><strong>One email at a time.</strong> The AI sees only the message it is asked about, never your mailbox, and it only proposes. Nothing goes in your calendar until you confirm it.</li>
+            <li><strong>Off until you turn it on</strong>, and you choose which accounts. Without it, Familiar still reads invitations and <code>.ics</code> files itself and makes its own best guess.</li>
+          </ul>
+        </div>
+        <pre><code># config.toml
+[ai]
+enabled = true
+tool = "auto"   # Claude, else Codex
+
+[accounts.home]
+spam_check = true
+spam_auto  = true   # check new mail as it arrives</code></pre>
+      </div>
+    </section>
+
+    <section id="fast">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Fast, and entirely yours</h2>
           <p>One Rust engine underneath a sync daemon, a command line, an MCP server and a desktop app for Windows, macOS and Linux.</p>
         </div>
         <div class="grid">
           <article class="card">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
             <h3>Blazingly fast</h3>
-            <p>Every screen and every command reads a local SQLite store, never the network. Sync runs in the background, so nothing you do waits on a server.</p>
+            <p>Every screen and every command reads a local SQLite store, never the network. Sync runs in the background, so nothing you do waits on a server, and it all works offline.</p>
           </article>
           <article class="card">
             <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3M13 15h4"/></svg></div>
             <h3>100% command-line coverage</h3>
-            <p>Everything the app can do, <code>fam</code> can do. Every action is one typed command, and the CLI, its JSON schema, the MCP tools and the app are all generated from it.</p>
+            <p>Everything the app can do, <code>fam</code> can do. Every action is one typed command, and the CLI, its JSON schema, the MCP tools and the app's command palette are all generated from it.</p>
           </article>
           <article class="card">
-            <div class="icon"><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div>
-            <h3>Runs on any OS</h3>
-            <p>Windows, macOS and Linux, built and tested on all three. The daemon and CLI have no GUI dependencies, so they also run headless on a server or in a small container.</p>
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 7h18M3 12h18M3 17h18"/></svg></div>
+            <h3>Every inbox in one place</h3>
+            <p>Several accounts side by side, with one merged inbox. Send from any of your aliases, with the right signature for each.</p>
           </article>
           <article class="card">
             <div class="icon"><svg viewBox="0 0 24 24"><path d="M14 3v4a1 1 0 0 0 1 1h4"/><path d="M17 21H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2z"/><path d="M9 13h6M9 17h4"/></svg></div>
             <h3>Restorable from one file</h3>
-            <p>Accounts, signatures, calendars, views, rules, shortcuts and agent permissions live in one <code>config.toml</code>. Copy it to a new machine, sign in, and your mail syncs back.</p>
+            <p>Accounts, signatures, calendars, views, shortcuts, hooks and agent permissions live in one <code>config.toml</code>. Copy it to a new machine, sign in, and your mail syncs back.</p>
           </article>
         </div>
 
@@ -87,17 +167,19 @@
       <div class="wrap split">
         <div>
           <h2>Built for you and your AI tools</h2>
-          <p style="color:var(--ink-2)">Because every action is a command, Familiar works as well for an AI agent as for a person. You decide what an agent may do.</p>
+          <p style="color:var(--ink-2)">Because every action is a command, Familiar works as well for an AI agent or a script as for a person. You decide what an agent may do.</p>
           <ul class="list">
             <li><strong>Over 50 commands</strong> across mail, drafts, folders, calendar, contacts and sync, each with <code>--json</code> output and stable exit codes.</li>
             <li><strong>MCP server built in.</strong> <code>fam mcp serve</code> offers every command as a tool to Claude and other MCP clients.</li>
             <li><strong>Safe by default.</strong> Agents can read and save drafts. Sending, deleting and other writes need a grant you add to your config, and every write is recorded in an audit log.</li>
-            <li><strong>Optional AI features</strong>, such as finding calendar events in an email or a second opinion on spam, are off until you turn them on.</li>
+            <li><strong>Hooks on new mail.</strong> Run your own command when matching mail arrives, or stream new mail to a script with <code>fam watch</code>.</li>
+            <li><strong>Write in your editor.</strong> <code>fam draft edit</code> opens a draft in your own editor, in Markdown.</li>
           </ul>
         </div>
         <pre><code>$ fam mail search "from:school newsletter" --json
+$ fam mail snooze 4182 --until tomorrow
 $ fam draft reply 4182 --body "Thanks, see you then"
-$ fam cal list --days 7
+$ fam cal propose --from-mail 4182
 
 # Let Claude Code use it, read and draft only
 $ claude mcp add familiar -- fam mcp serve --allow read,draft</code></pre>
