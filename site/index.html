@@ -23,6 +23,7 @@
         <a class="hide-sm" href="#features">Features</a>
         <a class="hide-sm" href="#ai">AI</a>
         <a class="hide-sm" href="#agents">For AI agents</a>
+        <a class="hide-sm" href="#open-source">Open source</a>
         <a href="/privacy">Privacy</a>
         <a href="https://github.com/marcsstevenson/familiar-client">GitHub</a>
       </nav>
@@ -33,7 +34,7 @@
     <section class="hero">
       <div class="wrap">
         <div>
-          <span class="eyebrow">Local-first mail and calendar</span>
+          <span class="eyebrow">Open source, local-first mail and calendar</span>
           <h1>Your mail, on <span class="accent">your</span> computer. Instantly.</h1>
           <p class="lede">Familiar is a desktop mail and calendar client that opens every screen in milliseconds. Snooze mail, get reminded when nobody replies, turn emails into calendar events and catch scams before you click, with the AI you already use doing the reading.</p>
           <div class="cta">
@@ -49,7 +50,7 @@
       <div class="wrap">
         <div class="section-head">
           <h2>Why Familiar</h2>
-          <p>The things a busy inbox actually needs, built into a client that is fast, private and yours to script.</p>
+          <p>The things a busy inbox actually needs, built into a client that is fast, private, open source and yours to script.</p>
         </div>
         <div class="grid grid-3">
           <article class="card">
@@ -211,6 +212,50 @@ $ claude mcp add familiar -- fam mcp serve --allow read,draft</code></pre>
         <div>
           <h2>Your mail never touches our servers</h2>
           <p style="color:var(--ink-2);max-width:42em">There are no Familiar servers to touch. Mail, calendars and contacts are synced straight from your provider to a store on your own computer. Sign-in tokens stay in your operating system's keychain. Familiar has no analytics, no tracking and no ads. Read the <a href="/privacy">privacy policy</a> for the details, including how Google user data is handled.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="open-source">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Open source, top to bottom</h2>
+          <p>Every line of Familiar, from the sync engine to the desktop app, is public on GitHub under the MIT or Apache-2.0 licence. That brings real benefits for a program that holds your mail.</p>
+        </div>
+        <div class="grid grid-3">
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <h3>Check, don't trust</h3>
+            <p>You don't have to take our word on privacy. Anyone can read exactly what Familiar sends, where, and when, including what goes to an AI tool.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+            <h3>Free, with no catch</h3>
+            <p>No subscription, no ads, no paid tier holding features back, and no business model built on your data.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <h3>Yours to keep</h3>
+            <p>No company can switch it off, change the terms or sell it out from under you. If the project ever stopped, the code would still be there to build and run.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg></div>
+            <h3>Change what you like</h3>
+            <p>Fork it, add the feature you need, or adapt it for your team. Both licences let you use it at home or at work, commercially or not.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></div>
+            <h3>Built in the open</h3>
+            <p>Bugs, plans and every change are public. Anyone can report an issue, suggest an idea or send a fix.</p>
+          </article>
+          <article class="card">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg></div>
+            <h3>Tested on every change</h3>
+            <p>Every change runs the test suite on Windows, macOS and Linux and is checked against the app's speed budgets. The results are public too.</p>
+          </article>
+        </div>
+        <div class="cta" style="margin-top:28px">
+          <a class="btn btn-primary" href="https://github.com/marcsstevenson/familiar-client">Read the code on GitHub</a>
         </div>
       </div>
     </section>
