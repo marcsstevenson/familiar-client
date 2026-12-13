@@ -24,7 +24,7 @@ function times(d: CalShowOutput) {
 }
 
 export function EventDetails(props: {
-  menu?: MenuPoint; onOpenDetails: () => void;
+  menu?: MenuPoint; onOpenDetails: () => void; hideSource?: boolean;
   id: number; revision: number; expand?: () => void; onClose: () => void; onChanged: () => void;
 }) {
   const [details, { refetch }] = createResource(() => [props.id, props.revision] as const,
@@ -110,7 +110,7 @@ export function EventDetails(props: {
           <h2>{e().subject || "(No subject)"}</h2>
           <p>{times(detail())}</p>
           <p class="muted">{e().account} · {e().calendar}{detail().can_edit ? "" : " · Read-only"}</p>
-          <Show when={mode() === "view" && detail().from_mail}>{message =>
+          <Show when={mode() === "view" && !props.hideSource && detail().from_mail}>{message =>
             <button onClick={() => openSource(message())}>Open source email</button>
           }</Show>
           <Show when={mode() !== "edit" || !writable()}>

@@ -28,6 +28,7 @@ const { chromium } = require("playwright");
         invoke: async (cmd, args) => {
           if (cmd === "plugin:event|listen" && args.event === "reminders_changed") window.refresh = args.handler;
           if (cmd === "ui_info") return { theme: "light", desktop: {} };
+          if (cmd === "plugin:window|get_all_windows") return location.search ? ["main", "reminders"] : ["reminders"];
           if (cmd === "current_reminders") return structuredClone(window.due);
           if (cmd === "answer_reminder") {
             window.answers.push(args);
@@ -35,7 +36,7 @@ const { chromium } = require("playwright");
           }
           if (cmd === "run" && args.name === "cal.show") return {
             event: { ...item, start: "2026-12-14T08:55:00+13:00", end: "2026-12-14T09:00:00+13:00" },
-            attendees: [], reminder_minutes: 0, display_zone: "Pacific/Auckland",
+            attendees: [], reminder_minutes: 0, display_zone: "Pacific/Auckland", from_mail: 42,
           };
         },
       };
@@ -50,6 +51,7 @@ const { chromium } = require("playwright");
     const button = name => page.getByRole("button", { name, exact: true }).first();
     await button("Open event").click();
     await page.getByText("Reminder · At the start").waitFor();
+    assert.equal(await button("Open source email").count(), 0);
     await button("Close").click();
     await page.getByLabel("Snooze duration").selectOption("10");
     await page.evaluate(() => {
@@ -63,6 +65,9 @@ const { chromium } = require("playwright");
     assert.deepEqual(await page.evaluate(() => window.answers), [
       { key: "a", minutes: 10 }, { key: "b", minutes: null },
     ]);
+    await page.goto("https://ui.test/?inbox#reminders");
+    await button("Open event").click();
+    await button("Open source email").waitFor();
     console.log("Reminder window checks passed");
   } finally {
     await browser.close();

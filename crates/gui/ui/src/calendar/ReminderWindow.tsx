@@ -3,6 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { Window } from "@tauri-apps/api/window";
 import { followWindowIcon } from "../icon";
 import { initPreferences } from "../preferences";
 import { initTheme } from "../theme";
@@ -89,11 +90,13 @@ function ReminderWindow() {
         </article>;
       }}</For>
     </div>
-    <Show when={opened()}>{id => <EventDetails id={id()} revision={0} onClose={() => setOpened(undefined)}
+    <Show when={opened()}>{id => <EventDetails id={id()} revision={0} hideSource={!inbox} onClose={() => setOpened(undefined)}
       onOpenDetails={() => {}} onChanged={() => setOpened(undefined)} />}</Show>
   </main>;
 }
 
+// A standalone reminder process has no mail window or UI socket.
+const inbox = await Window.getByLabel("main").catch(() => null);
 await initPreferences();
 initTheme();
 followWindowIcon();
