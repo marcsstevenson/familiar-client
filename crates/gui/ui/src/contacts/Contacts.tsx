@@ -6,6 +6,7 @@ import { onStoreChanged } from "../list/api";
 import { notify, setConfirmDialog } from "../state";
 import { ContactEditor, type Contact } from "./ContactEditor";
 import { openLink } from "../reading/api";
+import { CopyButton } from "../reading/CopyButton";
 import { duplicateGroups, googleLink, includesMerge, key, mergeFields, snapshot, target, title } from "./book";
 import { MergeDialog } from "./MergeDialog";
 import "./contacts.css";
@@ -226,7 +227,12 @@ export function Contacts() {
     </section>
     <section class="contact-details" aria-label="Contact details">
       <Show when={current()}>{selected => <>
-        <h2>{title(selected())}</h2>
+        <h2 class="reading-copyable">
+          {title(selected())}
+          <Show when={selected().name} keyed>{name =>
+            <CopyButton text={() => name} label="Copy name" />
+          }</Show>
+        </h2>
         <p class="contact-owner">{selected().account}</p>
         <div class="contact-actions">
           <button disabled={busy()} onClick={() => setEditor({ original: selected() })}>Edit</button>
@@ -254,16 +260,24 @@ export function Contacts() {
           }</For>
         </Show>
         <dl>
-          <Show when={selected().company}><dt>Company</dt><dd>{selected().company}</dd></Show>
+          <Show when={selected().company} keyed>{company => <>
+            <dt>Company</dt>
+            <dd class="reading-copyable">{company}<CopyButton text={() => company} label="Copy company" /></dd>
+          </>}</Show>
           <Show when={selected().emails.length}><dt>Email addresses</dt>
             <For each={selected().emails}>{email =>
-              <dd><button class="contact-email" title={"Compose to " + email} aria-label={"Compose to " + email}
-                onClick={() => void openCompose({ kind: "new", account: selected().account, to: [email] })
-                  .catch(e => notify(errorText(e), true))}>{email}</button></dd>
+              <dd class="reading-copyable">
+                <button class="contact-email" title={"Compose to " + email} aria-label={"Compose to " + email}
+                  onClick={() => void openCompose({ kind: "new", account: selected().account, to: [email] })
+                    .catch(e => notify(errorText(e), true))}>{email}</button>
+                <CopyButton text={() => email} label={"Copy email address " + email} />
+              </dd>
             }</For>
           </Show>
           <Show when={selected().phones.length}><dt>Phone numbers</dt>
-            <For each={selected().phones}>{phone => <dd>{phone}</dd>}</For>
+            <For each={selected().phones}>{phone =>
+              <dd class="reading-copyable">{phone}<CopyButton text={() => phone} label={"Copy phone number " + phone} /></dd>
+            }</For>
           </Show>
         </dl>
       </>}</Show>
