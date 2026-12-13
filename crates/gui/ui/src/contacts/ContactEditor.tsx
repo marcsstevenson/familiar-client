@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { For, Show, createSignal, onMount } from "solid-js";
 import { type Commands, isCommandError, run } from "../api";
 
@@ -66,10 +67,10 @@ export function ContactEditor(props: {
         </label>
       </fieldset>
       <Show when={error()}><p class="contact-error" role="alert">{error()}</p></Show>
-      <div class="contact-actions">
+      <div class="dialog-actions">
         <button type="button" disabled={busy()} onClick={props.onClose}>Cancel</button>
-        <button class="contact-primary" type="submit"
-          disabled={busy() || !account() || Object.keys(changes()).length === 0}>{busy() ? "Saving…" : "Save"}</button>
+        <button class="primary" type="submit"
+          disabled={busy() || !account() || Object.keys(changes()).length === 0}><ActionIcon name="check" /> {busy() ? "Saving…" : "Save"}</button>
       </div>
     </form>
   </dialog>;

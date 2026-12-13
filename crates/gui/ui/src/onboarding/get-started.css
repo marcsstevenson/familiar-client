@@ -14,7 +14,7 @@
   background: rgb(0 0 0 / 40%);
 }
 .onboarding-dialog header,
-.onboarding-dialog footer {
+.onboarding-dialog footer:not(.dialog-actions) {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -33,6 +33,7 @@
 .onboarding-dialog p {
   line-height: 1.5;
 }
+.onboarding-dialog header button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .onboarding-dialog button {
   border: 1px solid var(--border);
   background: var(--bg);
@@ -41,7 +42,7 @@
   padding: var(--space-2) var(--space-4);
   cursor: pointer;
 }
-.onboarding-dialog button:hover:not(:disabled) {
+.onboarding-dialog button:hover:not(:disabled, .primary) {
   background: var(--bg-hover);
 }
 .onboarding-dialog button:disabled {

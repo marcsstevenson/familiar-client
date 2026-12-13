@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { For, Show, createEffect, createSignal } from "solid-js";
 import type { Theme } from "./api";
 import { DEFAULT_ACCENT, accent, chooseAccent, chooseNeon, chooseTheme, neon, theme } from "./theme";
@@ -67,8 +68,8 @@ export function Appearance(props: { ref: (el: HTMLDialogElement) => void }) {
         <input class="neon-switch" type="checkbox" role="switch" checked={neon()}
           onChange={e => chooseNeon(e.currentTarget.checked)} />
       </label>
-      <footer>
-        <button type="button" class="primary" disabled={!validHex()} onClick={() => dialog.close()}>Done</button>
+      <footer class="dialog-actions">
+        <button type="button" class="primary" disabled={!validHex()} onClick={() => dialog.close()}><ActionIcon name="check" /> Done</button>
       </footer>
     </dialog>
   );

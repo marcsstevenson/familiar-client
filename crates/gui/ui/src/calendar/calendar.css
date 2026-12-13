@@ -31,14 +31,15 @@
 .event-body p {
   margin: 0;
 }
-.event-body button:not(.primary) {
-  font: inherit;
-  color: inherit;
-  background: var(--bg-sidebar);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-3) var(--space-5);
+.event-heading, .event-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
 }
+.event-heading h2 { overflow-wrap: anywhere; }
+.event-heading .dialog-close { margin-inline-start: auto; }
+.event-links { flex-wrap: wrap; }
+.event-links button { display: inline-flex; align-items: center; gap: var(--space-2); }
 .event-body button.event-link {
   align-self: flex-start;
   border: 0;
@@ -123,8 +124,7 @@
 .event-repeat,
 .event-repeat-editor,
 .event-days,
-.event-meta,
-.event-actions {
+.event-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { Show, createSignal, onMount } from "solid-js";
 import type { Row } from "../list/api";
 import sharedDomains from "../../../../core/src/shared-mail-domains.txt?raw";
@@ -37,9 +38,9 @@ export function PermanentReportDialog(props: {
       </fieldset>
       <p>{props.row.in_junk ? "This message will be marked as read and moved to Trash." : "This message will be reported to your mail provider."}
         {" "}When Familiar sees a match in Spam or Junk for <strong>{props.row.account}</strong>, it will report it, mark it as read and move it to Trash.</p>
-      <div class="event-actions">
+      <div class="dialog-actions">
         <button type="button" autofocus onClick={props.onClose}>Cancel</button>
-        <button type="submit" class="primary">Always report {phishing() ? "phishing" : "spam"}</button>
+        <button type="submit" class="danger-fill"><ActionIcon name="warning" /> Always report {phishing() ? "phishing" : "spam"}</button>
       </div>
     </form>
   </dialog>;

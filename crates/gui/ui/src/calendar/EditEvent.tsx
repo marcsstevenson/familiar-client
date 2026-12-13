@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { Show, createSignal } from "solid-js";
 import { createStore } from "solid-js/store";
 import type { CalEditInput, CalShowOutput } from "../../../../../bindings/commands";
@@ -78,11 +79,10 @@ export function EditEvent(props: {
       <input type="number" min="0" step="1" placeholder="Off" value={reminder()} onInput={e => setReminder(e.currentTarget.value)} />
     </label>
     <Show when={invalid()}>{msg => <p class="warn">{msg()}</p>}</Show>
-    <div class="event-actions">
-      <button disabled={props.busy} onClick={props.onCancel}>Back</button>
-      <span class="spacer" />
+    <div class="dialog-actions">
+      <button disabled={props.busy} onClick={props.onCancel}><ActionIcon name="back" /> Back</button>
       <button class="primary" disabled={props.busy || !!invalid() || Object.keys(changes()).length === 0}
-        onClick={() => props.onSave({ event: props.detail.event.id, series: props.series, ...changes() })}>{props.busy ? "Saving…" : "Save changes"}</button>
+        onClick={() => props.onSave({ event: props.detail.event.id, series: props.series, ...changes() })}><ActionIcon name="check" /> {props.busy ? "Saving…" : "Save changes"}</button>
     </div>
   </div>;
 }

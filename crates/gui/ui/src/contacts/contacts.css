@@ -70,6 +70,5 @@
   display: block; width: 100%; margin-top: var(--space-2);
 }
 .contact-editor textarea { resize: vertical; }
-.contact-editor .contact-actions { justify-content: end; }
 .contact-editor small { margin-left: var(--space-2); }
 .contact-error { color: var(--danger); user-select: text; }

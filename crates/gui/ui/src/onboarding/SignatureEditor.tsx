@@ -2,6 +2,7 @@
 // dialog, with tabs for new messages and replies. It saves to the account's
 // [accounts.<name>.signature] in config.toml. Pasted HTML is cleaned the way
 // compose cleans a quoted message, and small images are embedded.
+import { ActionIcon } from "../ActionIcon";
 import { Show, createSignal } from "solid-js";
 import { RichEditor, insertImage } from "../compose/Editor";
 import { bodyOf } from "../compose/html";
@@ -103,9 +104,9 @@ export function SignatureEditor(props: { account: AccountFacts; onClose: () => v
         e.currentTarget.value = "";
       }} />
       <Show when={problem()}><p class="warn" role="alert">{problem()}</p></Show>
-      <footer>
-        <button type="button" class="primary" disabled={busy()} onClick={() => void save()}>Save</button>
+      <footer class="dialog-actions">
         <button type="button" disabled={busy()} onClick={props.onClose}>Cancel</button>
+        <button type="button" class="primary" disabled={busy()} onClick={() => void save()}><ActionIcon name="check" /> Save</button>
       </footer>
     </dialog>
   );
