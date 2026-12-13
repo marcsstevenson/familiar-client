@@ -23,6 +23,8 @@ export type Draft = {
   endTime: string;
   zone: string;
   location: string;
+  reminder: "default" | "off" | "custom" | `${number}`;
+  customMinutes: string;
   notesHtml: string;
   every: Every;
   interval: number;
@@ -74,6 +76,8 @@ export function draftOf(p: Proposal): Draft {
     endTime: p.all_day ? "10:00" : endTime,
     zone: p.time_zone,
     location: p.location ?? "",
+    reminder: "default",
+    customMinutes: "",
     notesHtml: textToHtml(p.notes ?? ""),
     every: (r?.every as Every | undefined) ?? "none",
     interval: r?.interval ?? 1,
@@ -96,6 +100,11 @@ export function problem(d: Draft): string | null {
     return "it ends before it starts";
   if (d.every !== "none" && d.ends === "until" && (!day(d.until) || d.until < d.startDate))
     return "the repeat ends before it starts";
+  if (d.reminder === "custom") {
+    const minutes = Number(d.customMinutes);
+    if (!d.customMinutes || !Number.isSafeInteger(minutes) || minutes < 0)
+      return "enter a whole number of minutes, 0 or more";
+  }
   return null;
 }
 
@@ -113,6 +122,8 @@ export function addInput(d: Draft, message: number | undefined, cal: Calendar): 
     location: d.location.trim(),
     body_html: d.notesHtml.trim() || null,
   };
+  if (d.reminder === "off") input.no_reminder = true;
+  else if (d.reminder !== "default") input.reminder = Number(d.reminder === "custom" ? d.customMinutes : d.reminder);
   if (d.every !== "none") {
     input.repeat = d.every;
     input.every = Math.max(1, d.interval);

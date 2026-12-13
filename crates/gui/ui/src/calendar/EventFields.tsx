@@ -79,6 +79,7 @@ export function EventFields(props: {
         value={props.draft.location}
         onInput={(e) => props.set("location", e.currentTarget.value)}
       />
+      {/* Creation forms offer repeats and reminders. EditEvent handles existing reminders separately. */}
       <Show when={props.toggleRepeat}>
         <div class="event-repeat">
           <span>Repeats: {repeatWords(props.draft)}</span>
@@ -93,6 +94,30 @@ export function EventFields(props: {
         <Show when={props.editing}>
           <RepeatEditor draft={props.draft} set={props.set} />
         </Show>
+        <div class="event-reminder">
+          <label>Reminder
+            <select value={props.draft.reminder} onChange={e => props.set("reminder", e.currentTarget.value as Draft["reminder"])}>
+              <option value="default">Calendar default</option>
+              <option value="off">Off</option>
+              <option value="0">At the start</option>
+              <option value="5">5 minutes before</option>
+              <option value="10">10 minutes before</option>
+              <option value="15">15 minutes before</option>
+              <option value="30">30 minutes before</option>
+              <option value="60">1 hour before</option>
+              <option value="1440">1 day before</option>
+              <option value="10080">1 week before</option>
+              <option value="custom">Custom…</option>
+            </select>
+          </label>
+          <Show when={props.draft.reminder === "custom"}>
+            <label>
+              <input type="number" min="0" step="1" required value={props.draft.customMinutes}
+                onInput={e => props.set("customMinutes", e.currentTarget.value)} />
+              minutes before
+            </label>
+          </Show>
+        </div>
       </Show>
       <Show when={props.showNotes || props.draft.notesHtml}>
         <EventNotes html={props.draft.notesHtml} onInput={html => props.set("notesHtml", html)} />
