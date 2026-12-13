@@ -2,6 +2,7 @@
 // each editable (repeat too), with a calendar picker across accounts and the
 // chosen calendar's other events on those days. Add runs `cal add` once per
 // ticked event. A meeting invitation is answered with `cal rsvp` instead.
+import { ActionIcon } from "../ActionIcon";
 import { For, Match, Show, Switch, createEffect, createResource, createSignal, onCleanup, onMount } from "solid-js";
 import { ProposalSchedule } from "./ProposalSchedule";
 import { writableCalendars } from "./preferences";
@@ -166,8 +167,8 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
               <div class="event-body">
                 <h2>Add to calendar</h2>
                 <p class="warn" role="alert">{f()}</p>
-                <div class="event-actions">
-                  <button onClick={props.onClose}>Close</button>
+                <div class="dialog-actions">
+                  <button onClick={props.onClose}><ActionIcon name="close" /> Close</button>
                 </div>
               </div>
             )}
@@ -184,7 +185,7 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
                   10 to 20 seconds.
                 </p>
               </Show>
-              <div class="event-actions">
+              <div class="dialog-actions">
                 <button onClick={props.onClose}>Cancel</button>
               </div>
             </div>
@@ -215,13 +216,12 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
                           Tell the organiser
                         </label>
                         <Show when={error()}>{(e) => <p class="warn" role="alert">{e()}</p>}</Show>
-                        <div class="event-actions">
+                        <div class="dialog-actions">
                           <button onClick={props.onClose} disabled={busy()}>Cancel</button>
-                          <span class="spacer" />
-                          <button onClick={() => void answer(event(), "decline")} disabled={busy()}>Decline</button>
-                          <button onClick={() => void answer(event(), "tentative")} disabled={busy()}>Tentative</button>
-                          <button class="primary" onClick={() => void answer(event(), "accept")} disabled={busy()}>
-                            Accept
+                          <button class="danger" onClick={() => void answer(event(), "decline")} disabled={busy()}><ActionIcon name="close" /> Decline</button>
+                          <button onClick={() => void answer(event(), "tentative")} disabled={busy()}><ActionIcon name="tentative" /> Tentative</button>
+                          <button class="positive" onClick={() => void answer(event(), "accept")} disabled={busy()}>
+                            <ActionIcon name="check" /> Accept
                           </button>
                         </div>
                       </Show>
@@ -229,8 +229,8 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
                   )}
                 </Show>
                 <Show when={!inv().event || inv().kind === "cancelled"}>
-                  <div class="event-actions">
-                    <button onClick={props.onClose}>Close</button>
+                  <div class="dialog-actions">
+                    <button onClick={props.onClose}><ActionIcon name="close" /> Close</button>
                   </div>
                 </Show>
               </div>
@@ -245,11 +245,10 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
                   {calendar()?.name}.
                 </p>
                 <Show when={error()}>{(e) => <p class="warn" role="alert">{e()}</p>}</Show>
-                <div class="event-actions">
-                  <button onClick={() => void undo()} disabled={busy()}>{list().some(e => e.guests) ? "Undo and cancel invitations" : "Undo"}</button>
-                  <span class="spacer" />
+                <div class="dialog-actions">
+                  <button class="danger apart" onClick={() => void undo()} disabled={busy()}><ActionIcon name="back" /> {list().some(e => e.guests) ? "Undo and cancel invitations" : "Undo"}</button>
                   <button class="primary" ref={(el) => queueMicrotask(() => el.focus())} onClick={props.onClose}>
-                    Close
+                    <ActionIcon name="close" /> Close
                   </button>
                 </div>
               </div>
@@ -326,15 +325,14 @@ export function EventDialog(props: { message: number; from: string; onClose: () 
               </label>
               <Show when={!calendars()?.length}><p class="muted">To add an event, enable a writable calendar under Calendar → Configure.</p></Show>
               <Show when={error()}>{(e) => <p class="warn" role="alert">{e()}</p>}</Show>
-              <div class="event-actions">
-                <span class="spacer" />
+              <div class="dialog-actions">
                 <button onClick={props.onClose} disabled={busy()}>Cancel</button>
                 <button
                   class="primary"
                   disabled={busy() || ticked().length === 0 || blocking() !== null || !calendar()}
                   onClick={() => void add()}
                 >
-                  {busy() ? "Adding…" : drafts.some((d, i) => d.add && guests[i]?.length) ? "Add and send invitations" : ticked().length === 1 ? "Add 1 event" : `Add ${ticked().length} events`}
+                  <ActionIcon name="calendar" /> {busy() ? "Adding…" : drafts.some((d, i) => d.add && guests[i]?.length) ? "Add and send invitations" : ticked().length === 1 ? "Add 1 event" : `Add ${ticked().length} events`}
                 </button>
               </div>
             </div>

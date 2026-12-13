@@ -1,6 +1,7 @@
 // The Get started checklist (onboarding WP OB.6): optional set-up, each item
 // ticked from config.toml and opening the thing it describes. None of it is
 // required, and the folder pane's entry can be hidden.
+import { ActionIcon } from "../ActionIcon";
 import { invoke } from "@tauri-apps/api/core";
 import { For, Match, Show, Switch, createResource, createSignal, onMount } from "solid-js";
 import { keyFor } from "../actions/registry";
@@ -107,7 +108,7 @@ export function GetStarted(props: { onClose: () => void; openPalette: () => void
         onCancel={(e) => { e.preventDefault(); if (!signing()) props.onClose(); }}>
         <header>
           <h2 id="get-started-title">Get started</h2>
-          <button type="button" onClick={props.onClose}>Close</button>
+          <button type="button" onClick={props.onClose}><ActionIcon name="close" /> Close</button>
         </header>
         <p class="onboarding-note">None of this is required. Changes go into config.toml; some take effect after a restart,
           which the status bar offers.</p>

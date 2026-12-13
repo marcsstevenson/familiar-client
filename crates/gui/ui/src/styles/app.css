@@ -198,8 +198,7 @@ button {
 }
 .accent-swatch[aria-pressed=true] { border: 2px solid var(--text); padding: 2px; }
 .accent-swatch:focus-visible { outline-offset: 2px; }
-.appearance-dialog footer { display: flex; justify-content: flex-end; margin-top: var(--space-5); }
-.appearance-dialog footer button:disabled { color: var(--text-muted); opacity: .6; }
+.appearance-dialog footer { margin-top: var(--space-5); }
 button.primary:focus-visible { outline-color: var(--text-on-accent); }
 
 /* Keep the glow on small accent marks and around the outside of controls. */
@@ -622,26 +621,71 @@ button.primary:focus-visible { outline-color: var(--text-on-accent); }
   gap: var(--space-3);
 }
 
-.folder-dialog-buttons {
+/* Shared dialog footer. Source order is also the keyboard order. */
+.dialog-actions {
+  container-type: inline-size;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  align-items: center;
   gap: var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
-.folder-dialog-buttons button {
-  padding: var(--space-2) var(--space-4);
+.dialog-actions > .apart { margin-inline-end: auto; }
+@container (max-width: 420px) {
+  .dialog-actions:has(> button.apart) > button { flex: 1 0 auto; }
+  .dialog-actions:has(> button.apart) > button.apart { flex-basis: 100%; }
+}
+.action-icon { flex: none; pointer-events: none; }
+.dialog-actions > button,
+button.dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  max-width: 100%;
+  padding: var(--field-padding);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--bg);
+  color: var(--text);
+  background: var(--bg-sidebar);
+  cursor: pointer;
 }
-.folder-dialog-buttons .primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--text-on-accent);
+button.dialog-close {
+  flex: none;
+  width: 34px;
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
 }
-.folder-dialog-buttons .danger-fill {
-  background: var(--danger);
-  border-color: var(--danger);
+.dialog-actions > button.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 48%, var(--border));
+}
+.dialog-actions > button.primary { --fill: var(--accent); }
+.dialog-actions > button.positive { --fill: var(--success); }
+.dialog-actions > button.danger-fill { --fill: var(--danger); }
+.dialog-actions > button:is(.primary, .positive, .danger-fill) {
+  background: var(--fill);
+  border-color: var(--fill);
   color: var(--text-on-accent);
+  font-weight: 600;
+}
+.dialog-actions > button:enabled:hover,
+button.dialog-close:enabled:hover {
+  background: color-mix(in srgb, var(--fill, var(--bg-sidebar)) 93%, currentColor);
+}
+.dialog-actions > button:focus-visible,
+button.dialog-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.dialog-actions > button:disabled,
+button.dialog-close:disabled {
+  opacity: .55;
+  cursor: default;
 }
 .folder-item.unread .folder-name,
 .folder-count {

@@ -1,6 +1,7 @@
 // A question before an action that can't be undone, such as deleting mail for
 // good. Enter (on the focused action button) confirms; Esc or a click outside
 // cancels.
+import { ActionIcon } from "./ActionIcon";
 import { onMount } from "solid-js";
 import type { Confirm } from "./state";
 
@@ -30,12 +31,12 @@ export function ConfirmDialog(props: { confirm: Confirm; onClose: () => void }) 
     >
       <div class="folder-dialog" role="alertdialog" aria-label={c.title}>
         <p>{c.text}</p>
-        <div class="folder-dialog-buttons">
+        <div class="dialog-actions">
           <button type="button" onClick={props.onClose}>
             Cancel
           </button>
           <button type="button" class="danger-fill" ref={(el) => (action = el)} onClick={confirm}>
-            {c.action}
+            <ActionIcon name="trash" /> {c.action}
           </button>
         </div>
       </div>

@@ -47,7 +47,7 @@ async function mount(page, main) {
     await (await import("/src/preferences.ts")).initPreferences();
     (await import("/src/theme.ts")).initTheme();
     (await import("/src/icon.ts")).followWindowIcon();
-    document.body.prepend(TitleBar({ platform: "windows" }), SearchBar());
+    document.body.prepend(TitleBar({ platform: "windows" }), SearchBar({ controlsOpen: false, toggleControls() {} }));
     const { render } = await import("/node_modules/solid-js/web/dist/web.js");
     render(() => Attachments({ message: 1, onStatus: s => window.status = s }), document.querySelector("main"));
   }, main);

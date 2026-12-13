@@ -7,6 +7,7 @@
 // selected in the list (`inline`), as Outlook does: there it has no title bar
 // and no working copy for restart (the draft itself autosaves), and sending or
 // discarding takes the draft out of the list instead of closing a window.
+import { ActionIcon } from "../ActionIcon";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
@@ -861,10 +862,10 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
                 {(c) => <button type="button" onClick={() => sendLater(c.at)}>{c.label}</button>}
               </For>
             </div>
-            <div class="compose-dialog-buttons">
-              <input type="datetime-local" aria-label="Date and time" value={laterText()} onInput={(e) => setLaterText(e.currentTarget.value)} />
-              <button type="button" class="primary" onClick={sendLaterTyped}>Schedule</button>
+            <input type="datetime-local" aria-label="Date and time" value={laterText()} onInput={(e) => setLaterText(e.currentTarget.value)} />
+            <div class="dialog-actions">
               <button type="button" onClick={() => setLaterOpen(false)}>Cancel</button>
+              <button type="button" class="primary" onClick={sendLaterTyped}><ActionIcon name="time" /> Schedule</button>
             </div>
           </div>
         </Show>
@@ -874,10 +875,10 @@ function Composer(props: { info?: UiInfo; spec: ComposeSpec; editorId?: string; 
             <div class="compose-dialog" role="alertdialog" aria-label="Outside recipients">
               <p>{m()}</p>
               <p>Put them in Bcc so they can't see each other's addresses?</p>
-              <div class="compose-dialog-buttons">
-                <button type="button" class="primary" onClick={() => void moveToBcc()}>Move to Bcc and send</button>
-                <button type="button" onClick={() => { setOutside(null); void send({ yes: true, at: pendingAt }); }}>Send anyway</button>
+              <div class="dialog-actions">
+                <button type="button" class="danger apart" onClick={() => { setOutside(null); void send({ yes: true, at: pendingAt }); }}><ActionIcon name="warning" /> Send anyway</button>
                 <button type="button" onClick={() => setOutside(null)}>Cancel</button>
+                <button type="button" class="primary" onClick={() => void moveToBcc()}><ActionIcon name="send" /> Move to Bcc and send</button>
               </div>
             </div>
           )}

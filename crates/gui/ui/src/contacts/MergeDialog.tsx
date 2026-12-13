@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { For, Show, createMemo, createSignal, onMount } from "solid-js";
 import type { Contact } from "./ContactEditor";
 import { mergeFields, title } from "./book";
@@ -25,9 +26,9 @@ export function MergeDialog(props: {
     <Show when={result().company}><div>{result().company}</div></Show>
     <For each={[...result().emails, ...result().phones]}>{value => <div>{value}</div>}</For>
     <p>The other {props.cards.length === 2 ? "card will" : `${props.cards.length - 1} cards will`} be deleted. Notes, photos, labels and other details on those cards will be lost.</p>
-    <div class="contact-actions">
+    <div class="dialog-actions">
       <button type="button" autofocus onClick={props.onClose}>Cancel</button>
-      <button type="button" class="contact-primary" onClick={() => props.onMerge(keep())}>Merge contacts</button>
+      <button type="button" class="danger-fill" onClick={() => props.onMerge(keep())}><ActionIcon name="merge" /> Merge contacts</button>
     </div>
   </dialog>;
 }
