@@ -169,6 +169,10 @@ down gives 3 pm. The suggested end is an hour later on the last selected day.
 Click a date number or **more** to open its day. In Day, 3-day and Week, select a half-hour
 to start an event.
 
+When creating an event, including from an email, use **Reminder** to keep the
+calendar default, turn reminders off, or get one at the start or in advance.
+Choose **Custom…** to enter the number of minutes before the start.
+
 Use **Configure** to choose which calendars appear in the sidebar. Click a calendar's
 pill to hide its events across calendar views, including the mail day panel. Its dot
 becomes hollow. Click the pill again to show its events. Enabled writable calendars

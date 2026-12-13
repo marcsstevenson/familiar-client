@@ -119,6 +119,7 @@
   overflow-wrap: anywhere;
 }
 .event-when,
+.event-reminder,
 .event-repeat,
 .event-repeat-editor,
 .event-days,
@@ -145,10 +146,14 @@
   width: 56px;
 }
 .event-check,
+.event-reminder label,
 .event-days label {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+}
+.event-reminder input {
+  width: 7em;
 }
 .event-meta {
   font-size: var(--text-sm);
