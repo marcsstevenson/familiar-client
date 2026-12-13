@@ -192,6 +192,26 @@ calendar. Offline saves queue on this device and sync when famd can connect.
 The panel overlays the reader in narrow windows. Escape or **Close day panel**
 closes it. Switching tabs remembers whether the panel was open in Mail.
 
+### Desktop reminders
+
+An event with a reminder opens a window above other apps when the reminder
+is due. **At the start** rings at the event time. All-day reminders count
+back from local midnight. If you close the main window, a running `famd`
+can still launch the reminder window when the desktop app is installed
+beside it. After sleep or a restart, Familiar catches up on reminders for
+upcoming and ongoing events and those that ended in the past two hours.
+
+The header turns amber after 30 seconds and red after a minute. The sound
+repeats more often, about every 15 seconds at the highest level. On Windows
+it uses your system sounds and a red exclamation mark replaces the usual
+taskbar badge. On Linux, sound requires `canberra-gtk-play`.
+
+**Open event** shows the details and leaves the reminder active. Choose
+a delay and **Snooze** to restart the alert later, or **Dismiss** to stop
+it for that occurrence. Each choice applies only on this device and
+survives a restart. When all reminders are handled, the window closes
+and the usual badge returns.
+
 ### Open and change an event
 
 Click an appointment to see its calendar, dates, time zone, organiser,

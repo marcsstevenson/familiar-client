@@ -266,6 +266,12 @@ fn calendar_by_id(c: &Connection, id: CalendarId) -> Result<Option<Calendar>> {
     Ok(s.query_row([id], calendar).optional()?)
 }
 
+const NOT_DELETING: &str = "NOT EXISTS (SELECT 1 FROM ops WHERE kind = 'delete_event'
+              AND state IN ('pending', 'in_flight')
+              AND (target = 'e:' || events.id
+                   OR (events.series_master_id IS NOT NULL
+                       AND target = 'es:' || events.series_master_id)))";
+
 fn events_in(
     c: &Connection,
     calendars: &[CalendarId],
@@ -278,11 +284,7 @@ fn events_in(
            OR (is_all_day = 1 AND start_at < ?5 AND end_at > ?4))
          AND (NOT ?6 OR EXISTS (SELECT 1 FROM event_mail m WHERE m.calendar_id = events.calendar_id
               AND m.remote_id = coalesce(events.series_master_id, events.remote_id)))
-         AND NOT EXISTS (SELECT 1 FROM ops WHERE kind = 'delete_event'
-              AND state IN ('pending', 'in_flight')
-              AND (target = 'e:' || events.id
-                   OR (events.series_master_id IS NOT NULL
-                       AND target = 'es:' || events.series_master_id)))"
+         AND {NOT_DELETING}"
     ))?;
     let mut out = Vec::new();
     for cal in calendars {
@@ -612,6 +614,27 @@ impl WriteTx<'_> {
 }
 
 impl Reader {
+    /// Occurrences whose reminder can be due. Floating dates need the
+    /// caller's local zone, so allow a day's slack for those.
+    pub fn reminder_events(
+        &self,
+        now: i64,
+        ended_after: Option<i64>,
+    ) -> Result<Vec<(Event, String)>> {
+        let mut stmt = self.conn.prepare(&format!(
+            "SELECT {EVENT_COLS}, (SELECT key FROM accounts WHERE id = events.account_id)
+                || ' · ' || (SELECT name FROM calendars WHERE id = events.calendar_id)
+             FROM events
+             WHERE reminder_minutes >= 0 AND NOT is_cancelled AND response IS NOT 'declined'
+             AND (?2 IS NULL OR end_at >= ?2 - is_all_day * 86400)
+             AND start_at - 60 * reminder_minutes <= ?1 + is_all_day * 86400
+             AND {NOT_DELETING} ORDER BY start_at, id"
+        ))?;
+        Ok(stmt
+            .query_map(params![now, ended_after], |r| Ok((event(r)?, r.get(27)?)))?
+            .collect::<rusqlite::Result<_>>()?)
+    }
+
     /// The source email for this event or its recurring series.
     pub fn event_mail(&self, event: &EventData) -> Result<Option<MessageId>> {
         Ok(self

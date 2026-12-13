@@ -15,6 +15,7 @@ pub mod markdown;
 pub mod ops;
 pub mod parity;
 pub mod registry;
+pub mod reminders;
 pub mod spam;
 pub mod surfaces;
 pub mod tz;

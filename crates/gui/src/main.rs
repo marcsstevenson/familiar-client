@@ -15,6 +15,7 @@ mod icon;
 mod list;
 mod onboarding;
 mod reading;
+mod reminders;
 mod ui_socket;
 
 use familiar_core::registry::Registry;
@@ -199,24 +200,43 @@ static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::n
 /// nothing.
 #[tauri::command]
 fn set_unread_badge(app: tauri::AppHandle, unread: u32) {
+    app.state::<reminders::State>()
+        .unread
+        .store(unread, std::sync::atomic::Ordering::Relaxed);
+    update_badge(&app);
+}
+
+fn update_badge(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
-        let Some(window) = app.get_webview_window("main") else {
-            return;
-        };
+        let state = app.state::<reminders::State>();
+        let unread = state.unread.load(std::sync::atomic::Ordering::Relaxed);
         // 32x32 raw RGBA rendered from icons/unread-overlay.svg (raw so the
         // app needs no PNG decoder): `magick unread-overlay.png -depth 8
         // rgba:unread-overlay.rgba` after rendering the SVG with a
         // transparent background.
-        let icon = (unread > 0).then(|| {
-            tauri::image::Image::new(include_bytes!("../icons/unread-overlay.rgba"), 32, 32)
-        });
-        if let Err(e) = window.set_overlay_icon(icon) {
-            eprintln!("familiar: set taskbar overlay: {e}");
+        let active = state.active.load(std::sync::atomic::Ordering::Relaxed);
+        for label in ["main", "reminders"] {
+            if let Some(window) = app.get_webview_window(label) {
+                let icon = if active {
+                    Some(reminders::badge())
+                } else {
+                    (unread > 0).then(|| {
+                        tauri::image::Image::new(
+                            include_bytes!("../icons/unread-overlay.rgba"),
+                            32,
+                            32,
+                        )
+                    })
+                };
+                if let Err(e) = window.set_overlay_icon(icon) {
+                    eprintln!("familiar: set taskbar overlay: {e}");
+                }
+            }
         }
     }
     #[cfg(not(target_os = "windows"))]
-    let _ = (app, unread);
+    let _ = app;
 }
 
 /// Milliseconds since the process started.
@@ -361,7 +381,13 @@ fn main() {
     tauri::Builder::default()
         .manage(std::sync::Arc::new(Registry::builtin()))
         .manage(daemon::Shared::default())
+        .manage(reminders::State::default())
         .on_window_event(|window, event| {
+            if window.label() == "reminders" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                }
+            }
             // Closing the main window ends the session with its readers and
             // editors still open. Their working state is saved as it changes.
             if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
@@ -415,9 +441,18 @@ fn main() {
             compose::pick_files,
             bench_elapsed_ms,
             icon::set_accent_icon,
+            reminders::current_reminders,
+            reminders::answer_reminder,
             set_unread_badge
         ])
         .setup(|app| {
+            let standalone = std::env::args_os()
+                .nth(1)
+                .is_some_and(|a| a == "--reminders");
+            if standalone {
+                reminders::start(app.handle().clone(), true);
+                return Ok(());
+            }
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::default())
                 .title("Familiar")
                 .inner_size(1280.0, 800.0)
@@ -445,6 +480,9 @@ fn main() {
                 window.center()?;
             }
             window.show()?;
+            if std::env::var_os(BENCH_ENV).is_none() {
+                reminders::start(app.handle().clone(), false);
+            }
             let handle = app.handle().clone();
             let shared = app.state::<daemon::Shared>().inner().clone();
             std::thread::spawn(move || daemon::keep_running(&handle, &shared));
