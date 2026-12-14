@@ -397,6 +397,7 @@ fn main() {
             run,
             daemon_state,
             daemon::retry_sync,
+            daemon::check_inbox,
             reading::reading_open,
             reading::reading_spam_status,
             reading::open_reader,

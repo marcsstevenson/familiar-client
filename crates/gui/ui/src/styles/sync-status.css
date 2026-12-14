@@ -1,3 +1,13 @@
+.sync-controls { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.sync-controls .sync-refresh { display: grid; place-items: center; flex: none; width: 24px; height: 20px; padding: 0; }
+.sync-refresh:disabled { opacity: .5; }
+.sync-controls .sync-refresh[aria-pressed="true"] {
+  background: var(--accent); color: var(--text-on-accent); border-color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sync-refresh[aria-pressed="true"] svg { animation: sync-spin 2s linear infinite; }
+}
+@keyframes sync-spin { to { transform: rotate(-360deg); } }
 .sync-trigger { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sync-trigger.warn { color: var(--warn); }
 .sync-details {

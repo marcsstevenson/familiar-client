@@ -29,6 +29,8 @@ The shell has a few IPC commands of its own: `ui_info` (version, platform, the `
 
 ## Folders and the message list
 
+Waiting for a verification code? Click the refresh icon beside the sync status in the footer. Familiar checks all accounts immediately, then every two seconds for two minutes. Click the highlighted icon again to stop early. The usual sync schedule continues in the background.
+
 The folder pane shows "All inboxes" (every account's Inbox together), then pinned folders, then each account's tree from `folder.list`, with the well-known folders first.
 
 Right-clicking a folder (or the menu key / Shift+F10) opens its menu: pin or unpin, a colour (shown as a dot before the name), and for folders that aren't built in, Rename… and Delete… (which asks first, then moves the folder into Deleted Items). Colours, pins and order are saved in `[folders.<account>]` in config.toml, keyed by the folder's Graph ID so they survive a rename or move; `fam folder color <folder> <colour|none>`, `fam folder pin` and `fam folder unpin` change the same file. Rename and delete are `folder.rename` and `folder.delete` through the op queue.

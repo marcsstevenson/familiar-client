@@ -94,6 +94,8 @@ pub struct AccountShared {
     pub(crate) contacts_lock: tokio::sync::Mutex<()>,
     /// Wakes the engine early.
     pub wake: Notify,
+    /// Coalesce requests for new mail while a round is already running.
+    pub(crate) inbox: Notify,
     /// Set by `sync.now`: everything is due.
     pub force: AtomicBool,
     /// Set after a send: Sent Items is due shortly.
@@ -120,6 +122,7 @@ impl AccountShared {
             }),
             contacts_lock: tokio::sync::Mutex::new(()),
             wake: Notify::new(),
+            inbox: Notify::new(),
             force: AtomicBool::new(false),
             sent: AtomicBool::new(false),
             requested: AtomicU64::new(0),
@@ -407,6 +410,14 @@ impl Engine {
             tokio::select! {
                 _ = tokio::time::sleep_until(wait_until) => {}
                 _ = self.shared.wake.notified() => {}
+                // Unlike Retry now, a quick mail check must respect backoff.
+                _ = self.shared.inbox.notified(), if self.failures == 0 => {
+                    let now = Instant::now();
+                    self.mail_due = now; // Gmail's mailbox-wide history feed.
+                    for folder in self.folders.values_mut().filter(|f| f.is_inbox) {
+                        folder.due = now;
+                    }
+                }
                 _ = shutdown.changed() => {}
             }
         }

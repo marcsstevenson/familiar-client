@@ -19,6 +19,7 @@
 //! | [`METHOD_PIN`] | [`PinParams`] | [`PinResult`] |
 //! | [`METHOD_FETCH_BODY`] | [`FetchBodyParams`] | [`FetchBodyResult`] |
 //! | [`METHOD_SYNC_NOW`] | [`SyncNowParams`] | `{}` |
+//! | [`METHOD_SYNC_INBOX`] | none | `{}` |
 //! | [`METHOD_SEARCH_ONLINE`] | [`SearchOnlineParams`] | [`SearchOnlineResult`] |
 //! | [`METHOD_CHECK`] | [`CheckParams`] | [`CheckReport`] |
 //! | [`METHOD_GRAPH_GET`] | [`GraphGetParams`] | the Graph response's JSON |
@@ -50,6 +51,8 @@ pub const METHOD_PIN: &str = "mail.pin";
 pub const METHOD_FETCH_BODY: &str = "mail.fetch_body";
 /// `sync.now`: poll every folder of an account (or all accounts) now.
 pub const METHOD_SYNC_NOW: &str = "sync.now";
+/// `sync.inbox`: check for incoming mail on all accounts without forcing a full sync.
+pub const METHOD_SYNC_INBOX: &str = "sync.inbox";
 /// `mail.search_online`: search message text on the server (Graph `$search`).
 pub const METHOD_SEARCH_ONLINE: &str = "mail.search_online";
 /// `daemon.stop`: shut down cleanly.
