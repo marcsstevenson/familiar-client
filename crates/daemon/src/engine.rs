@@ -359,14 +359,10 @@ impl Engine {
                     f.due = f.due.min(at);
                 }
             }
-            let wait_until = match self.step().await {
-                Ok(Next::Now) => {
+            let next = match self.step().await {
+                Ok(next) => {
                     self.failures = 0;
-                    continue;
-                }
-                Ok(Next::At(t)) => {
-                    self.failures = 0;
-                    t
+                    next
                 }
                 Err(e) => {
                     self.failures += 1;
@@ -403,13 +399,12 @@ impl Engine {
                     // The round was tried: a check waiting on it goes ahead
                     // rather than waiting out the backoff.
                     self.shared.served.store(self.serving, Ordering::SeqCst);
-                    Instant::now() + wait
+                    Next::At(Instant::now() + wait)
                 }
             };
-            let mut shutdown = self.shutdown.clone();
             tokio::select! {
-                _ = tokio::time::sleep_until(wait_until) => {}
-                _ = self.shared.wake.notified() => {}
+                // Check between batches too, before Next::Now resumes backfill.
+                biased;
                 // Unlike Retry now, a quick mail check must respect backoff.
                 _ = self.shared.inbox.notified(), if self.failures == 0 => {
                     let now = Instant::now();
@@ -418,7 +413,13 @@ impl Engine {
                         folder.due = now;
                     }
                 }
-                _ = shutdown.changed() => {}
+                _ = async {
+                    if let Next::At(t) = next {
+                        tokio::time::sleep_until(t).await;
+                    }
+                } => {}
+                _ = self.shared.wake.notified() => {}
+                _ = self.shutdown.changed() => {}
             }
         }
         crate::log(&format!("{}: stopped", self.key));

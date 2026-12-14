@@ -32,9 +32,17 @@ async fn sync_now(env: &Env) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn quick_check_fetches_inbox_mail_without_polling_other_folders() {
-    let mut env = Env::new(40).await;
-    env.start(SyncPolicy::default());
-    env.until("idle", LIMIT, |e| e.settled(365)).await;
+    let mut env = Env::new(100).await;
+    // Hold the engine in body backfill for the first click.
+    env.mock.push_fault(
+        familiar_mock_graph::Fault::delay(Duration::from_millis(50)).on_path("/me/messages/"),
+    );
+    env.start(SyncPolicy {
+        body_batch: 1,
+        ..SyncPolicy::default()
+    });
+    env.until("backfill", LIMIT, |e| e.phase() == SyncPhase::Bodies)
+        .await;
     let mbx = env.mock.mailbox(KEY);
     let deliver = |folder| {
         mbx.add_message(Message::new(
@@ -47,7 +55,7 @@ async fn quick_check_fetches_inbox_mail_without_polling_other_folders() {
     };
     let archived = deliver("archive");
     let acc = env.account();
-    for _ in 0..2 {
+    for during_backfill in [true, false] {
         let inbox = deliver("inbox");
         env.daemon()
             .service()
@@ -61,6 +69,16 @@ async fn quick_check_fetches_inbox_mail_without_polling_other_folders() {
                 .is_some_and(|m| m.body.is_some())
         })
         .await;
+        if during_backfill {
+            assert!(
+                env.reader()
+                    .body_stats(acc, env.window_start(365))
+                    .unwrap()
+                    .window_missing
+                    > 0
+            );
+            env.until("idle", LIMIT, |e| e.settled(365)).await;
+        }
         assert!(
             env.reader()
                 .message_by_remote(acc, &archived)
