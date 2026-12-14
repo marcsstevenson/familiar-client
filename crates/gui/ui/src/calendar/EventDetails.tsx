@@ -25,7 +25,7 @@ function times(d: CalShowOutput) {
 }
 
 export function EventDetails(props: {
-  menu?: MenuPoint; onOpenDetails: () => void;
+  menu?: MenuPoint; onOpenDetails: () => void; hideSource?: boolean;
   id: number; revision: number; expand?: () => void; onClose: () => void; onChanged: () => void;
 }) {
   const [details, { refetch }] = createResource(() => [props.id, props.revision] as const,
@@ -113,14 +113,15 @@ export function EventDetails(props: {
       <Show when={!details.error && !live()}><p role="status">Loading event…</p></Show>
       <Show when={live()}>{detail => {
         const e = () => detail().event;
+        const source = () => !props.hideSource && detail().from_mail;
         return <>
           <p>{times(detail())}</p>
           <p class="muted">{e().account} · {e().calendar}{detail().can_edit ? "" : " · Read-only"}</p>
-          <Show when={mode() === "view" && (props.expand || detail().from_mail)}>
+          <Show when={mode() === "view" && (props.expand || source())}>
             <div class="event-links">
               <Show when={props.expand}><button class="event-link" disabled={busy()} onClick={props.expand}>
                 <ActionIcon name="calendar" /> Open full calendar</button></Show>
-              <Show when={detail().from_mail}>{message =>
+              <Show when={source()}>{message =>
                 <button class="event-link" onClick={() => openSource(message())}><ActionIcon name="mail" /> Open source email</button>
               }</Show>
             </div>

@@ -113,6 +113,7 @@ fn run() -> Result<(), (u8, String)> {
         opts.spam = Some(familiar_daemon::spam::SpamAuto::new(path.clone()));
         opts.hooks = Some(familiar_daemon::hooks::Hooks::new(path.clone()));
         let daemon = Daemon::start(opts).map_err(|e| (1, e.to_string()))?;
+        start_reminders(paths.clone());
         log(&format!(
             "started: store {}, socket {}",
             paths.store.display(),
@@ -125,6 +126,37 @@ fn run() -> Result<(), (u8, String)> {
         daemon.stop().await;
         Ok(())
     })
+}
+
+/// The desktop app checks its own store while open. When closed, start
+/// only the reminder window, and only in installations with the GUI.
+fn start_reminders(paths: DaemonPaths) {
+    use familiar_core::reminders::{claim, scan};
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let gui = exe.with_file_name(format!("familiar{}", std::env::consts::EXE_SUFFIX));
+    if !gui.is_file() {
+        return;
+    }
+    std::thread::spawn(move || {
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            // Release the probe lock before the child tries to take it.
+            if !matches!(claim(&paths), Ok(Some(_))) {
+                continue;
+            }
+            match scan(&paths, false) {
+                Ok(due) if !due.is_empty() => {
+                    if let Err(e) = std::process::Command::new(&gui).arg("--reminders").status() {
+                        log(&format!("starting reminders: {e}"));
+                    }
+                }
+                Err(e) => log(&format!("checking reminders: {e}")),
+                _ => {}
+            }
+        }
+    });
 }
 
 /// Makes the data directory (store, bodies, search index, socket) readable by
