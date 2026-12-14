@@ -1,4 +1,5 @@
 // Actions on the folder that opened the menu, including from its pinned row.
+import { ActionIcon } from "../ActionIcon";
 import { For, Show, createSignal, onMount } from "solid-js";
 import { isCommandError, run } from "../api";
 import type { FolderRow } from "../../../../../bindings/commands";
@@ -167,9 +168,9 @@ export function FolderMenu(props: { folder: FolderRow; x: number; y: number; onC
               el.select();
             })} />
           </label>
-          <div class="folder-dialog-buttons">
+          <div class="dialog-actions">
             <button type="button" onClick={props.onClose}>Cancel</button>
-            <button type="submit" class="primary">Rename</button>
+            <button type="submit" class="primary"><ActionIcon name="edit" /> Rename</button>
           </div>
         </form>
       </Show>
@@ -190,11 +191,11 @@ export function FolderMenu(props: { folder: FolderRow; x: number; y: number; onC
               Mail and any other labels it has.
             </p>
           </Show>
-          <div class="folder-dialog-buttons">
+          <div class="dialog-actions">
             <button type="button" onClick={props.onClose} ref={(el) => setTimeout(() => el.focus())}>
               Cancel
             </button>
-            <button type="button" class="danger-fill" onClick={remove}>Delete</button>
+            <button type="button" class="danger-fill" onClick={remove}><ActionIcon name="trash" /> Delete</button>
           </div>
         </div>
       </Show>

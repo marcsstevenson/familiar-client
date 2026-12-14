@@ -2,6 +2,7 @@
 // and shows the AI's grade, its reasons and the facts Familiar found, with
 // the same reports as the message menu (`fam mail report`). A saved result
 // can be shown without checking again.
+import { ActionIcon } from "../ActionIcon";
 import { For, Match, Show, Switch, createResource, createSignal } from "solid-js";
 import { isCommandError, run } from "../api";
 import { toolWords } from "../calendar/proposals";
@@ -53,9 +54,9 @@ export function SpamDialog(props: { message: number; saved?: SpamResult; onClose
             <div class="event-body">
               <h2>Spam and scam check</h2>
               <p class="warn" role="alert">{errorText(result.error)}</p>
-              <div class="event-actions">
-                <button onClick={() => setRound(n => n + 1)}>Retry</button>
-                <button onClick={props.onClose}>Close</button>
+              <div class="dialog-actions">
+                <button onClick={props.onClose}><ActionIcon name="close" /> Close</button>
+                <button class="primary" onClick={() => setRound(n => n + 1)}><ActionIcon name="retry" /> Retry</button>
               </div>
             </div>
           </Match>
@@ -71,8 +72,8 @@ export function SpamDialog(props: { message: number; saved?: SpamResult; onClose
                   Closing this leaves the check to finish on its own; its result is kept.
                 </p>
               </Show>
-              <div class="event-actions">
-                <button onClick={props.onClose}>Close</button>
+              <div class="dialog-actions">
+                <button onClick={props.onClose}><ActionIcon name="close" /> Close</button>
               </div>
             </div>
           </Match>
@@ -130,24 +131,25 @@ export function SpamDialog(props: { message: number; saved?: SpamResult; onClose
                   </section>
                   <For each={r().notes}>{(n) => <p class="muted">{n}</p>}</For>
                 </div>
-                <div class="event-actions spam-actions">
-                  <button onClick={props.onClose}>Close</button>
+                <div class="dialog-actions">
+                  <button class="apart" onClick={props.onClose}><ActionIcon name="close" /> Close</button>
                   <Show when={round() === 0 || !r().ai}>
-                    <button onClick={() => setRound(n => n + 1)}>{r().ai ? "Check again" : "Retry"}</button>
+                    <button onClick={() => setRound(n => n + 1)}><ActionIcon name="retry" /> {r().ai ? "Check again" : "Retry"}</button>
                   </Show>
-                  <span class="spacer" />
                   <button
+                    class="danger"
                     title="Report as spam. Messages already in Junk are marked read and moved to Trash."
                     onClick={() => report("Reported as junk", {})}
                   >
-                    Report junk
+                    <ActionIcon name="warning" /> Report junk
                   </button>
                   <Show when={r().folder === "junkemail"}>
                     <button
+                      class="positive"
                       title="Tell your mail provider this isn't spam, and move it to the Inbox"
                       onClick={() => report("Reported as not junk", { not_junk: true })}
                     >
-                      Not junk
+                      <ActionIcon name="check" /> Not junk
                     </button>
                   </Show>
                   <button
@@ -155,7 +157,7 @@ export function SpamDialog(props: { message: number; saved?: SpamResult; onClose
                     title="Report as phishing. Messages already in Junk are marked read and moved to Trash."
                     onClick={() => report("Reported as phishing", { phishing: true })}
                   >
-                    Report phishing
+                    <ActionIcon name="warning" /> Report phishing
                   </button>
                 </div>
               </div>

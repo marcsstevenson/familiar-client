@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { For, Show, createSignal, onMount } from "solid-js";
 import { createStore } from "solid-js/store";
 import { isCommandError, run } from "../api";
@@ -52,10 +53,10 @@ export function NewEvent(props: EventSlot & {
         </label>
         <Show when={draft.subject && problem(draft)}>{p => <span class="warn">{p()}</span>}</Show>
         <Show when={error()}>{message => <span class="warn" role="alert">{message()}</span>}</Show>
-        <div class="event-actions"><span class="spacer" />
+        <div class="dialog-actions">
           <button onClick={props.onClose} disabled={busy()}>Cancel</button>
           <button class="primary" disabled={busy() || !!problem(draft) || !calendar()} onClick={() => void save()}>
-            {busy() ? "Saving…" : "Save"}
+            <ActionIcon name="check" /> {busy() ? "Saving…" : "Save"}
           </button>
         </div>
       </div>

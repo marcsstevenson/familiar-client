@@ -89,10 +89,13 @@ fn watch(app: &AppHandle, standalone: bool) -> Result<(), Box<dyn std::error::Er
         let due = alerts.clone();
         drop(alerts);
         if due.is_empty() {
+            // Clear the overlay while its owner still exists, including
+            // when the reminders window is the only window in the process.
+            if state.active.swap(false, Ordering::Relaxed) {
+                crate::update_badge(app);
+            }
             if let Some(window) = app.get_webview_window("reminders") {
                 window.destroy()?;
-                state.active.store(false, Ordering::Relaxed);
-                crate::update_badge(app);
             }
             if standalone {
                 return Ok(());
@@ -207,7 +210,37 @@ fn chime(age: i64) {
 }
 
 #[cfg(windows)]
-pub(crate) fn badge() -> tauri::image::Image<'static> {
+impl State {
+    pub(crate) fn overlay(&self) -> Option<tauri::image::Image<'static>> {
+        if self.active.load(Ordering::Relaxed) {
+            return Some(badge());
+        }
+        // 32x32 raw RGBA rendered from icons/unread-overlay.svg.
+        (self.unread.load(Ordering::Relaxed) > 0).then(|| {
+            tauri::image::Image::new(include_bytes!("../icons/unread-overlay.rgba"), 32, 32)
+        })
+    }
+}
+
+#[cfg(all(test, windows))]
+#[test]
+fn ending_an_alert_restores_the_latest_mail_badge() {
+    let state = State::default();
+    for (before, after) in [(0, 3), (3, 0)] {
+        state.unread.store(before, Ordering::Relaxed);
+        state.active.store(true, Ordering::Relaxed);
+        state.unread.store(after, Ordering::Relaxed);
+        assert_eq!(state.overlay().unwrap().rgba(), badge().rgba());
+        state.active.store(false, Ordering::Relaxed);
+        assert_eq!(
+            state.overlay().as_ref().map(|icon| icon.rgba()),
+            (after > 0).then_some(include_bytes!("../icons/unread-overlay.rgba").as_slice())
+        );
+    }
+}
+
+#[cfg(windows)]
+fn badge() -> tauri::image::Image<'static> {
     // A white exclamation mark on a red disc, legible at taskbar size.
     let mut pixels = Vec::with_capacity(32 * 32 * 4);
     for y in 0..32i32 {

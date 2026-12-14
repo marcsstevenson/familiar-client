@@ -401,6 +401,7 @@ body.chip-drag-active * {
 }
 .compose-dialog-buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-3);
   justify-content: flex-end;
 }
@@ -411,12 +412,9 @@ body.chip-drag-active * {
 .compose .statusbar {
   gap: var(--space-3);
 }
-.compose-later .compose-dialog-buttons + .compose-dialog-buttons {
-  margin-top: var(--space-4);
-}
 .compose-later input[type="datetime-local"] {
-  flex: 1;
-  min-width: 0;
+  width: 100%;
+  margin-block: var(--space-4);
 }
 
 /* A draft edited in the main window's reading pane. */

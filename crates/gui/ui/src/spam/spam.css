@@ -6,10 +6,6 @@
 .spam-dialog .event-scroll {
   overflow-x: hidden;
 }
-.spam-actions {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
 .spam-head {
   display: flex;
   flex-direction: column;
@@ -85,9 +81,6 @@
 }
 .spam-fact-safe .spam-mark {
   color: var(--success);
-}
-.event-body button.danger {
-  color: var(--danger);
 }
 .reading-spam.spam-bad {
   color: var(--danger);

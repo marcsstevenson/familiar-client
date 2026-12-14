@@ -1,3 +1,4 @@
+import { ActionIcon } from "../ActionIcon";
 import { For, Show, createResource, createSignal } from "solid-js";
 import type { CalShowOutput, WriteOutput } from "../../../../../bindings/commands";
 import { isCommandError, run } from "../api";
@@ -99,6 +100,12 @@ export function EventDetails(props: {
   const detailsDialog = () => <dialog ref={el => queueMicrotask(() => { if (el.isConnected) el.showModal(); })} role="dialog" aria-label="Event details" class="new-event event-dialog"
     onCancel={e => { e.preventDefault(); if (!busy()) props.onClose(); }}>
     <div class="event-body">
+      <header class="event-heading">
+        <h2>{live()?.event.subject || (live() ? "(No subject)" : "Event details")}</h2>
+        <button class="dialog-close" aria-label="Close" title="Close" disabled={busy()} onClick={props.onClose}>
+          <ActionIcon name="close" />
+        </button>
+      </header>
       <Show when={details.error}>{err => {
         const cause = err() instanceof Error ? err().cause : err();
         return <p role="alert" class="warn">{isCommandError(cause) ? cause.message : String(err())}</p>;
@@ -106,13 +113,19 @@ export function EventDetails(props: {
       <Show when={!details.error && !live()}><p role="status">Loading event…</p></Show>
       <Show when={live()}>{detail => {
         const e = () => detail().event;
+        const source = () => !props.hideSource && detail().from_mail;
         return <>
-          <h2>{e().subject || "(No subject)"}</h2>
           <p>{times(detail())}</p>
           <p class="muted">{e().account} · {e().calendar}{detail().can_edit ? "" : " · Read-only"}</p>
-          <Show when={mode() === "view" && !props.hideSource && detail().from_mail}>{message =>
-            <button onClick={() => openSource(message())}>Open source email</button>
-          }</Show>
+          <Show when={mode() === "view" && (props.expand || source())}>
+            <div class="event-links">
+              <Show when={props.expand}><button class="event-link" disabled={busy()} onClick={props.expand}>
+                <ActionIcon name="calendar" /> Open full calendar</button></Show>
+              <Show when={source()}>{message =>
+                <button class="event-link" onClick={() => openSource(message())}><ActionIcon name="mail" /> Open source email</button>
+              }</Show>
+            </div>
+          </Show>
           <Show when={mode() !== "edit" || !writable()}>
             <Show when={e().location}><p>{e().location}</p></Show>
             <Show when={e().organizer}><p>Organiser · {e().organizer}</p></Show>
@@ -138,11 +151,11 @@ export function EventDetails(props: {
             <Show when={mode() === "delete" && detail().is_organizer}>
               <p>{meeting() ? "Cancel " : "Delete "}{whole() ? "the entire series" : e().recurring ? "this occurrence" : "this event"}?</p>
               <Show when={meeting()}><p>Cancellation goes to the guests: {detail().attendees.map(g => g.addr || g.name).join(", ")}.</p></Show>
-              <div class="event-actions"><button disabled={busy()} onClick={back}>Keep event</button>
-                <button disabled={busy()} onClick={() => void write(
+              <div class="dialog-actions"><button disabled={busy()} onClick={back}>Keep event</button>
+                <button class="danger-fill" disabled={busy()} onClick={() => void write(
                   () => run("cal.delete", { event: props.id, series: whole(), yes: meeting() }),
                   meeting() ? "Meeting cancelled" : "Event deleted", true,
-                )}>{meeting() ? "Confirm cancellation" : "Confirm delete"}</button></div>
+                )}><ActionIcon name="trash" /> {meeting() ? "Confirm cancellation" : "Confirm delete"}</button></div>
             </Show>
             <Show when={mode() === "move"}>
               <Show when={!calendars.loading} fallback={<p role="status">Loading calendars…</p>}>
@@ -154,32 +167,36 @@ export function EventDetails(props: {
                   <Show when={e().recurring}><p>The entire series moves.</p></Show>
                 </Show>
               </Show>
-              <div class="event-actions"><button disabled={busy()} onClick={back}>Back</button>
-                <span class="spacer" />
+              <div class="dialog-actions"><button disabled={busy()} onClick={back}><ActionIcon name="back" /> Back</button>
                 <button class="primary" disabled={busy() || targets().length === 0} onClick={move}>
-                  {busy() ? "Moving…" : "Move"}</button></div>
+                  <ActionIcon name="move" /> {busy() ? "Moving…" : "Move"}</button></div>
             </Show>
             <Show when={mode() === "view"}>
-              <div class="event-actions"><button disabled={busy()} onClick={() => { setError(""); setMode("edit"); }}>
-                {editLabel()}</button>
-                <Show when={movable()}><button disabled={busy()} onClick={() => { setError(""); setMode("move"); }}>
-                  Move to calendar</button></Show>
-                <Show when={detail().is_organizer}><button disabled={busy()} onClick={() => { setError(""); setMode("delete"); }}>
-                  {deleteLabel()}</button></Show>
-              </div>
               <Show when={canRespond()}>
                 <label><input type="checkbox" checked={tell()} onChange={ev => setTell(ev.currentTarget.checked)} /> Tell the organiser</label>
-                <div class="event-actions"><button disabled={busy()} onClick={() => answer("accept")}>Accept</button>
-                  <button disabled={busy()} onClick={() => answer("tentative")}>Tentative</button>
-                  <button disabled={busy()} onClick={() => answer("decline")}>Decline</button></div>
               </Show>
+              <div class="dialog-actions">
+                <Show when={detail().is_organizer}>
+                  <button class="danger apart" disabled={busy()} onClick={() => { setError(""); setMode("delete"); }}>
+                    <ActionIcon name="trash" /> {deleteLabel()}</button>
+                </Show>
+                <Show when={movable()}>
+                  <button disabled={busy()} onClick={() => { setError(""); setMode("move"); }}>
+                    <ActionIcon name="move" /> Move to calendar</button>
+                </Show>
+                <button class={canRespond() ? "apart" : "primary"} disabled={busy()} onClick={() => { setError(""); setMode("edit"); }}>
+                  <ActionIcon name="edit" /> {editLabel()}</button>
+                <Show when={canRespond()}>
+                  <button class="danger" disabled={busy()} onClick={() => answer("decline")}><ActionIcon name="close" /> Decline</button>
+                  <button disabled={busy()} onClick={() => answer("tentative")}><ActionIcon name="tentative" /> Tentative</button>
+                  <button class="positive" disabled={busy()} onClick={() => answer("accept")}><ActionIcon name="check" /> Accept</button>
+                </Show>
+              </div>
             </Show>
           </Show>
         </>;
       }}</Show>
       <Show when={error()}>{msg => <p class="warn" role="alert">{msg()}</p>}</Show>
-      <div class="event-actions"><Show when={props.expand && mode() === "view"}><button disabled={busy()} onClick={props.expand}>Open full calendar</button></Show>
-        <span class="spacer" /><button disabled={busy()} onClick={props.onClose}>Close</button></div>
     </div>
   </dialog>;
 

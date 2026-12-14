@@ -1,3 +1,4 @@
+import { ActionIcon } from "./ActionIcon";
 import { invoke } from "@tauri-apps/api/core";
 import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
@@ -140,7 +141,7 @@ export function SyncStatus(props: { daemon: DaemonState }) {
         ref={el => queueMicrotask(() => { if (el.isConnected) el.showModal(); })}
         onCancel={e => { e.preventDefault(); close(); }}>
         <header><h2 id="sync-details-title">Sync status</h2>
-          <button autofocus onClick={close}>Close</button></header>
+          <button autofocus onClick={close}><ActionIcon name="close" /> Close</button></header>
         <Show when={readError()}>{message => <p class="warn">Status unavailable: {message()}</p>}</Show>
         <Show when={status() && !status()!.daemon.running || props.daemon.state === "unavailable"}>
           <p class="warn">Familiar's background sync isn't running. Familiar tries to start it again every 30 seconds.</p>
@@ -163,12 +164,14 @@ export function SyncStatus(props: { daemon: DaemonState }) {
             <Show when={a.errors.length}><details><summary>Folder errors ({a.errors.length})</summary>
               <ul><For each={a.errors}>{err => <li>{err.resource} - {readable(err.message)}</li>}</For></ul>
             </details></Show>
-            <button disabled={sending() || unavailable()} aria-label={`Retry sync for ${a.email || a.account}`} onClick={() => void retry(a.account)}>Retry now</button>
+            <button disabled={sending() || unavailable()} aria-label={`Retry sync for ${a.email || a.account}`} onClick={() => void retry(a.account)}><ActionIcon name="retry" /> Retry now</button>
           </section>}
         </For>
-        <footer><button disabled={sending() || unavailable() || !status()?.accounts.length} onClick={() => void retry()}>Retry all accounts</button>
-          <Show when={unavailable()}><button onClick={() => void refresh()}>Check status again</button></Show>
-          <span role="status">{feedback()}</span></footer>
+        <footer class="dialog-actions">
+          <span class="apart" role="status">{feedback()}</span>
+          <button classList={{ primary: !unavailable() }} disabled={sending() || unavailable() || !status()?.accounts.length} onClick={() => void retry()}><ActionIcon name="retry" /> Retry all accounts</button>
+          <Show when={unavailable()}><button class="primary" onClick={() => void refresh()}><ActionIcon name="retry" /> Check status again</button></Show>
+        </footer>
       </dialog>
     </Portal></Show>
   </>;

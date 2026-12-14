@@ -195,9 +195,7 @@ const BENCH_HOLD_ENV: &str = "FAMILIAR_BENCH_HOLD";
 /// When `main` started, for cold start timing.
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
 
-/// Shows a mail overlay on the main window's taskbar button while `unread`
-/// is above zero, and clears it at zero. Windows only; elsewhere it does
-/// nothing.
+/// Remember unread changes even while a calendar reminder takes priority.
 #[tauri::command]
 fn set_unread_badge(app: tauri::AppHandle, unread: u32) {
     app.state::<reminders::State>()
@@ -209,30 +207,17 @@ fn set_unread_badge(app: tauri::AppHandle, unread: u32) {
 fn update_badge(app: &tauri::AppHandle) {
     #[cfg(target_os = "windows")]
     {
+        // Windows can restore another grouped window's overlay when one is
+        // cleared. Give the taskbar badge a single owner for its lifetime.
+        let Some(window) = app
+            .get_webview_window("main")
+            .or_else(|| app.get_webview_window("reminders"))
+        else {
+            return;
+        };
         let state = app.state::<reminders::State>();
-        let unread = state.unread.load(std::sync::atomic::Ordering::Relaxed);
-        // 32x32 raw RGBA rendered from icons/unread-overlay.svg (raw so the
-        // app needs no PNG decoder): `magick unread-overlay.png -depth 8
-        // rgba:unread-overlay.rgba` after rendering the SVG with a
-        // transparent background.
-        let active = state.active.load(std::sync::atomic::Ordering::Relaxed);
-        for label in ["main", "reminders"] {
-            if let Some(window) = app.get_webview_window(label) {
-                let icon = if active {
-                    Some(reminders::badge())
-                } else {
-                    (unread > 0).then(|| {
-                        tauri::image::Image::new(
-                            include_bytes!("../icons/unread-overlay.rgba"),
-                            32,
-                            32,
-                        )
-                    })
-                };
-                if let Err(e) = window.set_overlay_icon(icon) {
-                    eprintln!("familiar: set taskbar overlay: {e}");
-                }
-            }
+        if let Err(e) = window.set_overlay_icon(state.overlay()) {
+            eprintln!("familiar: set taskbar overlay: {e}");
         }
     }
     #[cfg(not(target_os = "windows"))]

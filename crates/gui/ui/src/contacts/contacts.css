@@ -58,6 +58,8 @@
 .contact-details dl { margin-block: var(--space-6); }
 .contact-details dt { margin-top: var(--space-5); font-weight: 600; }
 .contact-details dd { margin: var(--space-2) 0; }
+.contact-details .reading-copyable { display: flex; align-items: center; }
+.contact-details .reading-copy { flex-shrink: 0; }
 .contact-details .contact-email { border: 0; background: transparent; padding: 0; color: var(--accent); text-align: left; text-decoration: underline; overflow-wrap: anywhere; }
 .contact-editor {
   width: min(420px, 92vw); max-height: 92vh; overflow: auto; padding: var(--space-6);
@@ -70,6 +72,5 @@
   display: block; width: 100%; margin-top: var(--space-2);
 }
 .contact-editor textarea { resize: vertical; }
-.contact-editor .contact-actions { justify-content: end; }
 .contact-editor small { margin-left: var(--space-2); }
 .contact-error { color: var(--danger); user-select: text; }

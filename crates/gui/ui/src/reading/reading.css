@@ -317,9 +317,9 @@
   white-space: nowrap;
   pointer-events: none;
 }
-/* Copy icons beside subject, sender and recipients: hidden until the
+/* Copy icons beside message headers and contact fields: hidden until the
    pointer is over that field, or the icon has keyboard focus. */
-.reading button.reading-copy {
+.reading-copyable button.reading-copy {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -334,14 +334,14 @@
   transition: opacity var(--duration-fast);
 }
 .reading-copyable:hover .reading-copy,
-.reading .reading-copy:focus-visible,
-.reading .reading-copy.copied {
+.reading-copyable .reading-copy:focus-visible,
+.reading-copyable .reading-copy.copied {
   opacity: 1;
 }
-.reading button.reading-copy:hover {
+.reading-copyable button.reading-copy:hover {
   color: var(--accent);
 }
-.reading button.reading-copy.copied {
+.reading-copyable button.reading-copy.copied {
   color: var(--success);
 }
 .reading-copy svg {

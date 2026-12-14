@@ -30,7 +30,7 @@ const pairs = [
   ...["text", "text-muted"].flatMap((t) => surfaces.map((s) => [t, s, 4.5])),
   ...["warn", "danger", "success"].flatMap((t) => ["bg", "bg-sidebar", "bg-chrome"].map((s) => [t, s, 4.5])),
   ...surfaces.map((s) => ["accent", s, 4.5]),
-  ["text-on-accent", "accent", 4.5],
+  ...["accent", "danger", "success"].map((fill) => ["text-on-accent", fill, 4.5]),
   ...["focus"].flatMap((t) => surfaces.map((s) => [t, s, 3])),
 ];
 
