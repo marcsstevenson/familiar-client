@@ -177,6 +177,18 @@ fn last_line(log: &std::path::Path) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Check only incoming mail. The regular sync engine handles delivery and retries.
+#[tauri::command]
+pub async fn check_inbox() -> Result<(), familiar_core::CommandError> {
+    tauri::async_runtime::spawn_blocking(|| {
+        Client::connect_default()?
+            .call::<_, serde_json::Value>(familiar_core::daemon::METHOD_SYNC_INBOX, &())?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| familiar_core::CommandError::internal(format!("inbox check failed: {e}")))?
+}
+
 /// Wakes the existing sync worker(s), including accounts waiting for a retry.
 #[tauri::command]
 pub async fn retry_sync(account: Option<String>) -> Result<(), familiar_core::CommandError> {

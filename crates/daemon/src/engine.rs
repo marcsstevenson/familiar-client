@@ -94,6 +94,8 @@ pub struct AccountShared {
     pub(crate) contacts_lock: tokio::sync::Mutex<()>,
     /// Wakes the engine early.
     pub wake: Notify,
+    /// Coalesce requests for new mail while a round is already running.
+    pub(crate) inbox: Notify,
     /// Set by `sync.now`: everything is due.
     pub force: AtomicBool,
     /// Set after a send: Sent Items is due shortly.
@@ -120,6 +122,7 @@ impl AccountShared {
             }),
             contacts_lock: tokio::sync::Mutex::new(()),
             wake: Notify::new(),
+            inbox: Notify::new(),
             force: AtomicBool::new(false),
             sent: AtomicBool::new(false),
             requested: AtomicU64::new(0),
@@ -356,14 +359,10 @@ impl Engine {
                     f.due = f.due.min(at);
                 }
             }
-            let wait_until = match self.step().await {
-                Ok(Next::Now) => {
+            let next = match self.step().await {
+                Ok(next) => {
                     self.failures = 0;
-                    continue;
-                }
-                Ok(Next::At(t)) => {
-                    self.failures = 0;
-                    t
+                    next
                 }
                 Err(e) => {
                     self.failures += 1;
@@ -400,14 +399,27 @@ impl Engine {
                     // The round was tried: a check waiting on it goes ahead
                     // rather than waiting out the backoff.
                     self.shared.served.store(self.serving, Ordering::SeqCst);
-                    Instant::now() + wait
+                    Next::At(Instant::now() + wait)
                 }
             };
-            let mut shutdown = self.shutdown.clone();
             tokio::select! {
-                _ = tokio::time::sleep_until(wait_until) => {}
+                // Check between batches too, before Next::Now resumes backfill.
+                biased;
+                // Unlike Retry now, a quick mail check must respect backoff.
+                _ = self.shared.inbox.notified(), if self.failures == 0 => {
+                    let now = Instant::now();
+                    self.mail_due = now; // Gmail's mailbox-wide history feed.
+                    for folder in self.folders.values_mut().filter(|f| f.is_inbox) {
+                        folder.due = now;
+                    }
+                }
+                _ = async {
+                    if let Next::At(t) = next {
+                        tokio::time::sleep_until(t).await;
+                    }
+                } => {}
                 _ = self.shared.wake.notified() => {}
-                _ = shutdown.changed() => {}
+                _ = self.shutdown.changed() => {}
             }
         }
         crate::log(&format!("{}: stopped", self.key));

@@ -13,8 +13,9 @@ use familiar_core::daemon::{
     AccountFailure, CheckParams, CheckReport, DaemonStatus, FetchBodyParams, FetchBodyResult,
     GraphGetParams, METHOD_CHECK, METHOD_FETCH_BODY, METHOD_GRAPH_GET, METHOD_OPS_CANCEL,
     METHOD_OPS_LIST, METHOD_OPS_RETRY, METHOD_OPS_SUBMIT, METHOD_OPS_WAIT, METHOD_PIN,
-    METHOD_SEARCH_ONLINE, METHOD_STATUS, METHOD_STOP, METHOD_SYNC_NOW, OpIdParams, OpsListParams,
-    PinParams, PinResult, SearchOnlineParams, SearchOnlineResult, SyncNowParams,
+    METHOD_SEARCH_ONLINE, METHOD_STATUS, METHOD_STOP, METHOD_SYNC_INBOX, METHOD_SYNC_NOW,
+    OpIdParams, OpsListParams, PinParams, PinResult, SearchOnlineParams, SearchOnlineResult,
+    SyncNowParams,
 };
 use familiar_core::ops::{OpView, SubmitParams, WaitParams, WriteOutput, WriteRequest};
 use familiar_core::{CommandError, ErrorKind};
@@ -242,6 +243,12 @@ impl Service {
             METHOD_PIN => to_value(&self.pin(params(p)?).await?),
             METHOD_FETCH_BODY => to_value(&self.fetch_body(params(p)?).await?),
             METHOD_SEARCH_ONLINE => to_value(&self.search_online(params(p)?).await?),
+            METHOD_SYNC_INBOX => {
+                for account in self.accounts.values() {
+                    account.shared.inbox.notify_one();
+                }
+                Ok(json!({}))
+            }
             METHOD_SYNC_NOW => {
                 let p: SyncNowParams = params(p)?;
                 let mut found = false;

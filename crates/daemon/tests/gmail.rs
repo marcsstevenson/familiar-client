@@ -33,6 +33,10 @@ struct Env {
 
 impl Env {
     async fn start() -> Self {
+        Self::with_inbox_interval(Duration::from_millis(200)).await
+    }
+
+    async fn with_inbox_interval(inbox_interval: Duration) -> Self {
         let mock = MockGmail::start().await.unwrap();
         let dir = tempfile::tempdir().unwrap();
         let paths = DaemonPaths::at(dir.path());
@@ -51,7 +55,7 @@ impl Env {
         );
         o.policy = SyncPolicy {
             window_days: 30,
-            inbox_interval: Duration::from_millis(200),
+            inbox_interval,
             tree_interval: Duration::from_millis(400),
             ageing_interval: Duration::from_millis(300),
             backoff_min: Duration::from_millis(100),
@@ -176,6 +180,32 @@ impl Env {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quick_check_polls_gmail_history() {
+    let env = Env::with_inbox_interval(Duration::from_secs(300)).await;
+    env.first_sync().await;
+    let id = env
+        .mock
+        .mailbox("default")
+        .add_message(
+            familiar_mock_gmail::Message::new(
+                "test@example.com",
+                "me@gmail.com",
+                "Your code",
+                "123456",
+            )
+            .labels(&["INBOX", "UNREAD"]),
+        )
+        .unwrap();
+    env.daemon
+        .service()
+        .handle("sync.inbox", json!({}))
+        .await
+        .unwrap();
+    env.until("new mail", |e| e.message(&id).is_some()).await;
+    env.daemon.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

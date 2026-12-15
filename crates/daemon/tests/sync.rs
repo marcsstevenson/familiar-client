@@ -14,7 +14,7 @@ use familiar_core::daemon::{
     Client, FetchBodyParams, METHOD_FETCH_BODY, METHOD_STATUS, METHOD_STOP, METHOD_SYNC_NOW,
     PinParams, SyncPhase,
 };
-use familiar_daemon::policy::DAY;
+use familiar_daemon::policy::{DAY, SyncPolicy};
 use familiar_daemon::{Daemon, StartError};
 use familiar_mock_graph::{EmailAddress, Message};
 use familiar_store::Cursor;
@@ -28,6 +28,65 @@ async fn sync_now(env: &Env) {
         .handle(METHOD_SYNC_NOW, json!({}))
         .await
         .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn quick_check_fetches_inbox_mail_without_polling_other_folders() {
+    let mut env = Env::new(100).await;
+    // Hold the engine in body backfill for the first click.
+    env.mock.push_fault(
+        familiar_mock_graph::Fault::delay(Duration::from_millis(50)).on_path("/me/messages/"),
+    );
+    env.start(SyncPolicy {
+        body_batch: 1,
+        ..SyncPolicy::default()
+    });
+    env.until("backfill", LIMIT, |e| e.phase() == SyncPhase::Bodies)
+        .await;
+    let mbx = env.mock.mailbox(KEY);
+    let deliver = |folder| {
+        mbx.add_message(Message::new(
+            folder,
+            "Your code",
+            EmailAddress::new("Test", "test@example.com"),
+            env.spec.newest,
+        ))
+        .unwrap()
+    };
+    let archived = deliver("archive");
+    let acc = env.account();
+    for during_backfill in [true, false] {
+        let inbox = deliver("inbox");
+        env.daemon()
+            .service()
+            .handle("sync.inbox", json!({}))
+            .await
+            .unwrap();
+        env.until("new mail with body", Duration::from_secs(5), |e| {
+            e.reader()
+                .message_by_remote(acc, &inbox)
+                .unwrap()
+                .is_some_and(|m| m.body.is_some())
+        })
+        .await;
+        if during_backfill {
+            assert!(
+                env.reader()
+                    .body_stats(acc, env.window_start(365))
+                    .unwrap()
+                    .window_missing
+                    > 0
+            );
+            env.until("idle", LIMIT, |e| e.settled(365)).await;
+        }
+        assert!(
+            env.reader()
+                .message_by_remote(acc, &archived)
+                .unwrap()
+                .is_none()
+        );
+    }
+    env.stop().await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

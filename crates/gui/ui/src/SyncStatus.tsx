@@ -1,6 +1,6 @@
 import { ActionIcon } from "./ActionIcon";
 import { invoke } from "@tauri-apps/api/core";
-import { For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Portal } from "solid-js/web";
 import type { AccountSyncStatus, SyncPhase, SyncStatusOutput } from "../../../../bindings/commands";
@@ -69,6 +69,33 @@ export function SyncStatus(props: { daemon: DaemonState }) {
   });
 
   const unavailable = () => !!readError() || !status()?.daemon.running;
+  const canCheck = () => !unavailable() && status()?.accounts.some(a =>
+    a.phase !== "auth_required" && a.phase !== "backoff" && a.phase !== "stopped");
+  const [checking, setChecking] = createSignal(false);
+  createEffect(() => {
+    if (!checking()) return;
+    const until = Date.now() + 120_000;
+    let busy = false;
+    let stopped = false;
+    async function check() {
+      if (Date.now() >= until) return setChecking(false);
+      if (busy) return;
+      busy = true;
+      try {
+        await invoke("check_inbox");
+      } catch (e) {
+        if (!stopped) {
+          setChecking(false);
+          notify(`Couldn't check for mail: ${errorText(e)}`, true);
+        }
+      } finally {
+        busy = false;
+      }
+    }
+    const timer = window.setInterval(check, 2000);
+    onCleanup(() => { stopped = true; clearInterval(timer); });
+    void check();
+  });
   const affected = () => status()?.accounts.filter(a => problem(a)) ?? [];
   function summary() {
     const s = status();
@@ -130,9 +157,17 @@ export function SyncStatus(props: { daemon: DaemonState }) {
     trigger.focus();
   }
   return <>
-    <button ref={trigger} class="statusbar-button sync-trigger" classList={{ warn: !!readError() || !!status() && unavailable() || affected().length > 0 }}
-      aria-haspopup="dialog" aria-expanded={open()} title="Show sync details"
-      onClick={() => { setFeedback(""); setOpen(true); void refresh(); }}>{summary()}</button>
+    <div class="sync-controls">
+      <button ref={trigger} class="statusbar-button sync-trigger" classList={{ warn: !!readError() || !!status() && unavailable() || affected().length > 0 }}
+        aria-haspopup="dialog" aria-expanded={open()} title="Show sync details"
+        onClick={() => { setFeedback(""); setOpen(true); void refresh(); }}>{summary()}</button>
+      <button class="statusbar-button sync-refresh" aria-pressed={checking()}
+        aria-label="Check for new mail every 2 seconds for 2 minutes"
+        title={checking() ? "Stop checking for new mail every 2 seconds" : "Check for new mail every 2 seconds for 2 minutes"}
+        disabled={!checking() && !canCheck()} onClick={() => setChecking(!checking())}>
+        <ActionIcon name="retry" />
+      </button>
+    </div>
     <Show when={signedOut()}>{a => <button class="statusbar-button" disabled={signingIn()}
       title={`${a().account} needs you to sign in again`} onClick={() => void signIn(a().account)}>
       {signingIn() ? "Finish signing in in your browser…" : `Sign in to ${a().account}`}</button>}</Show>

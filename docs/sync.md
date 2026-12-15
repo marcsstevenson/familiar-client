@@ -52,6 +52,7 @@ JSON-RPC 2.0, one JSON object per line. The protocol types and a blocking client
 | `mail.pin` | `{"message": id, "pinned": bool}` | `{"message", "pinned", "has_body", "fetched"}` |
 | `mail.fetch_body` | `{"message": id}` | `{"message", "fetched", "cached"}` |
 | `sync.now` | `{"account": key}` (optional) | `{}` |
+| `sync.inbox` | none | `{}` (request an Inbox poll on Graph and a history poll on Gmail, respecting backoff) |
 | `sync.check` | `{"account", "limit", "no_settle"}` (all optional) | the check report, below |
 | `graph.get` | `{"account", "path"}` (`account` optional with one account) | Graph's JSON response (`fam api`, GET only; see [cli-read.md](cli-read.md#fam-api)) |
 | `daemon.stop` | none | `{}`, then the daemon exits |
