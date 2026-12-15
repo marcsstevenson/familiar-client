@@ -194,8 +194,16 @@ export function MessageList() {
         restoreTop(initialTop ?? 0);
       }
       const sel = focusId();
+      const wasAt = selIndex();
       const ix = sel === null ? null : await listIndexOf(sel);
       if (g !== gen) return;
+      if (keepScroll && !landing && ix === null && wasAt !== null && sel !== null && sel === selectedMessage() && !unreadOnly()) {
+        // The open message left the list without a Delete here (deleted on
+        // another device, in a reader window or by `fam`): open the one that
+        // took its place, as a Delete here would. Not in the Unread view,
+        // where opening a message marks it read and takes it out.
+        landing = { ids: new Set([sel]), at: wasAt };
+      }
       if (landing && ix === null) {
         // The open message (or the multiple selection) was deleted or moved:
         // open the one that took its place (the next one down), or the new
